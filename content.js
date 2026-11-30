@@ -19,6 +19,7 @@
   let replyDrafts = []; // 当前回复草稿
   let replyStyles = []; // 每条回复草稿对应的风格（与 replyDrafts 下标对应）
   let trendingDrafts = []; // 当前热门文案
+  let trendingImages = {}; // 热门文案配图：下标 -> { url, imagePrompt }（图片链接约 1 小时后失效）
   let trendingContext = null; // { topics: [], tweets: [] }
   let scrapedTopics = []; // 刚从 X 抓到的热搜话题 + 推文关键词
   let customHotWords = []; // 用户自己添加的热词（存在 chrome.storage.sync）
@@ -26,6 +27,8 @@
   let generating = false;
   let replyAngles = []; // 每条回复草稿对应的角度（与 replyDrafts 下标对应）
   let panelLanguage = 'zh'; // 面板语言选择（存在 chrome.storage.sync，和设置页共用 language 键）
+  // 生成语言（v1.7.0 扩展）：界面保持中文，只扩展生成语言；与设置页共用 language 键。
+  const PANEL_LANGS = ['zh', 'en', 'ja', 'ko', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ar'];
   let panelHumanFeel = false; // 真人感开关
   let panelGrowthMode = false; // 涨粉模式开关
   let panelHook = '悬念'; // 热门文案开头钩子
@@ -37,7 +40,7 @@
   try {
     chrome.storage.sync.get({ customHotWords: [], language: 'zh', humanFeel: false, growthMode: false, hook: '悬念', thread: false }, (items) => {
       customHotWords = Array.isArray(items.customHotWords) ? items.customHotWords.filter(Boolean) : [];
-      panelLanguage = items.language === 'en' ? 'en' : 'zh';
+      panelLanguage = PANEL_LANGS.includes(items.language) ? items.language : 'zh';
       panelHumanFeel = !!items.humanFeel;
       panelGrowthMode = !!items.growthMode;
       panelHook = items.hook || '悬念';
@@ -337,6 +340,10 @@
     .xa-footer button { border: none; background: none; color: #1d9bf0; cursor: pointer; font-size: 12px; padding: 0; }
     .xa-footer #xa-version { color: #536471; margin-right: 8px; }
     .xa-footer .xa-author-link { color: #1d9bf0; text-decoration: none; margin-right: 8px; }
+    .xa-img-wrap { margin-top: 8px; }
+    .xa-img-thumb { width: 100%; border-radius: 12px; border: 1px solid #eff3f4; display: block; cursor: pointer; }
+    .xa-img-note { font-size: 12px; color: #536471; margin-top: 4px; }
+    .xa-img-prompt { font-size: 12px; color: #536471; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
   `;
 
   let shadow = null;
@@ -380,6 +387,15 @@
           '<select class="xa-select" id="reply-language">' +
             '<option value="zh">中文回复</option>' +
             '<option value="en">English replies</option>' +
+            '<option value="ja">日语回复</option>' +
+            '<option value="ko">韩语回复</option>' +
+            '<option value="de">德语回复</option>' +
+            '<option value="fr">法语回复</option>' +
+            '<option value="es">西班牙语回复</option>' +
+            '<option value="pt">葡萄牙语回复</option>' +
+            '<option value="it">意大利语回复</option>' +
+            '<option value="ru">俄语回复</option>' +
+            '<option value="ar">阿拉伯语回复</option>' +
           '</select>' +
           '<div class="xa-row">' +
             '<label class="xa-check"><input type="checkbox" id="reply-humanfeel"> 真人感</label>' +
@@ -418,9 +434,19 @@
           '<select class="xa-select" id="trending-language">' +
             '<option value="zh">中文文案</option>' +
             '<option value="en">English posts</option>' +
+            '<option value="ja">日语文案</option>' +
+            '<option value="ko">韩语文案</option>' +
+            '<option value="de">德语文案</option>' +
+            '<option value="fr">法语文案</option>' +
+            '<option value="es">西班牙语文案</option>' +
+            '<option value="pt">葡萄牙语文案</option>' +
+            '<option value="it">意大利语文案</option>' +
+            '<option value="ru">俄语文案</option>' +
+            '<option value="ar">阿拉伯语文案</option>' +
           '</select>' +
           '<label class="xa-check"><input type="checkbox" id="trending-thread"> 写成 thread（3-5 条连贯推文）</label>' +
           '<button class="xa-btn" type="button" id="btn-gen-trending">生成文案</button>' +
+          '<div class="xa-context">文案按选中的关键词写；生成后每条下面可以点“生成配图”（走 GLM 免费图片模型，需在设置页填 GLM Key，链接约 1 小时后失效）。</div>' +
           '<div class="xa-status" id="trending-status"></div>' +
           '<div id="trending-list"></div>' +
         '</div>' +
@@ -604,8 +630,46 @@
         actions.appendChild(regenBtn);
       }
 
+      // 热门文案：每条下面可以生成一张配图（按文案内容 + 选中的关键词拼提示词）
+      if (kind === 'trending') {
+        const imgBtn = document.createElement('button');
+        imgBtn.className = 'xa-mini';
+        imgBtn.type = 'button';
+        imgBtn.textContent = '生成配图';
+        imgBtn.addEventListener('click', () => generateImageForDraft(i, imgBtn));
+        actions.appendChild(imgBtn);
+      }
+
       item.appendChild(body);
       item.appendChild(actions);
+      // 已生成的配图：缩略图 + 复制链接 + 提示词（重新渲染列表时从 trendingImages 里恢复）
+      if (kind === 'trending' && trendingImages[i]) {
+        const wrap = document.createElement('div');
+        wrap.className = 'xa-img-wrap';
+        const img = document.createElement('img');
+        img.className = 'xa-img-thumb';
+        img.src = trendingImages[i].url;
+        img.alt = '配图';
+        img.addEventListener('click', () => window.open(trendingImages[i].url, '_blank'));
+        wrap.appendChild(img);
+        const note = document.createElement('div');
+        note.className = 'xa-img-note';
+        note.textContent = '点图片看原图；链接约 1 小时后失效，尽快保存。';
+        wrap.appendChild(note);
+        if (trendingImages[i].imagePrompt) {
+          const p = document.createElement('div');
+          p.className = 'xa-img-prompt';
+          p.textContent = '图片提示词：' + trendingImages[i].imagePrompt;
+          wrap.appendChild(p);
+        }
+        const linkBtn = document.createElement('button');
+        linkBtn.className = 'xa-mini';
+        linkBtn.type = 'button';
+        linkBtn.textContent = '复制图片链接';
+        linkBtn.addEventListener('click', () => copyText(trendingImages[i].url, linkBtn));
+        wrap.appendChild(linkBtn);
+        item.appendChild(wrap);
+      }
       list.appendChild(item);
     });
   }
@@ -840,8 +904,9 @@
     topicSuggestions.forEach((raw) => {
       const text = sanitizeDraft(raw);
       if (!text) return;
-      // 拆成标题和原因：原因行以“为什么值得写”或 "Why it is worth writing" 开头
-      const m = text.match(/^[\s\S]*?\n\s*(为什么值得写|Why it is worth writing)\s*[:：]?\s*([\s\S]*)$/);
+      // 拆成标题和原因：原因行以“为什么值得写”或 "Why it is worth writing" / "Why" 开头
+      // （非中英语言的原因行统一以 "Why: " 开头，见 background.js 的 reasonLabel）
+      const m = text.match(/^[\s\S]*?\n\s*(为什么值得写|Why it is worth writing|Why)\s*[:：]?\s*([\s\S]*)$/);
       const title = (m ? text.slice(0, text.indexOf('\n')) : text).replace(/^(选题\s*\d+|Topic\s*\d+)\s*[:：]\s*/, '').trim();
       const reason = m ? m[2].trim() : '';
       if (!title) return;
@@ -854,7 +919,8 @@
       if (reason) {
         const reasonEl = document.createElement('div');
         reasonEl.className = 'xa-topic-reason';
-        reasonEl.textContent = (panelLanguage === 'en' ? 'Why: ' : '为什么值得写：') + reason;
+        // 原因前缀：中文/英文用对应标签，其他语言不加前缀（原因本身已是目标语言）
+        reasonEl.textContent = (panelLanguage === 'zh' ? '为什么值得写：' : panelLanguage === 'en' ? 'Why: ' : '') + reason;
         item.appendChild(reasonEl);
       }
       item.addEventListener('click', () => {
@@ -884,6 +950,7 @@
     try {
       res = await callGenerate('trending', {
         topics,
+        keywords: [...selectedHotWords],
         tweets: (top || []).map((t) => ({ text: t.text, likes: t.likes })),
         style: els.trendingStyle ? els.trendingStyle.value : undefined,
         language: panelLanguage,
@@ -902,6 +969,40 @@
     trendingDrafts = res.results;
     renderDrafts('trending');
     setStatus('trending', (res.model ? '模型：' + res.model + '。' : '') + (panelThread ? '已生成 thread（' + trendingDrafts.length + ' 条），按顺序复制发。' : '已生成，自己复制粘贴到 X 发帖框里发。'));
+  }
+
+  // 给一条热门文案生成配图：提示词按文案内容 + 选中的关键词拼，调 GLM 免费图片模型。
+  // 图片链接约 1 小时后失效，生成后尽快右键保存或点开原图另存。
+  async function generateImageForDraft(index, btn) {
+    const draft = trendingDrafts[index];
+    if (!draft || generating) return;
+    generating = true;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '生成配图中…';
+    setStatus('trending', '正在生成配图（约几十秒）…');
+    let res = null;
+    try {
+      res = await chrome.runtime.sendMessage({
+        type: 'xAssistantGenerateImage',
+        draft,
+        keywords: [...selectedHotWords],
+        style: els.trendingStyle ? els.trendingStyle.value : undefined,
+        language: panelLanguage,
+      });
+    } catch (e) {
+      res = null;
+    }
+    generating = false;
+    btn.disabled = false;
+    btn.textContent = old;
+    if (!res || !res.ok) {
+      setStatus('trending', (res && res.error) || FALLBACK_ERROR, true);
+      return;
+    }
+    trendingImages[index] = { url: res.url, imagePrompt: res.imagePrompt || '' };
+    renderDrafts('trending');
+    setStatus('trending', '配图已生成，链接约 1 小时后失效，尽快保存。');
   }
 
   // ================= 捕获触发 =================
