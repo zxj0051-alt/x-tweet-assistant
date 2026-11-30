@@ -1,5 +1,7 @@
 # X推文半自动运营插件
 
+![X推文半自动运营插件 v1.7.0](assets/promo-v1.7.0.png)
+
 在 X（Twitter）上手动回帖很累，全自动 AI 又容易被封。这个插件只帮你做一半：**点开推文自动抓内容、AI 生成回复草稿和发帖文案，你复制、你发帖。** 不自动发帖、不点赞、不关注、不转发，账号安全掌握在你自己手里。
 
 **不用后端，不用部署。** 插件直接调你选的 AI 提供商，你在设置页填自己的 API Key 就能用，不用搭服务器、不用配 Worker。
@@ -34,12 +36,25 @@
 | 硅基流动 | Qwen/Qwen3-8B | Qwen3-8B 等模型永久免费；新用户送 2000 万 token | 国内用户，喜欢换模型玩 |
 | Gemini | gemini-3.8-flash | 免费，每天 250 次 | 有 Google 账号、能访问 Google 的用户 |
 | Claude | claude-haiku-4-5 | 按量付费，新账号一般有 $5 免费额度 | 追求文案质量，愿意付费的用户 |
+| OpenAI | gpt-6.2-astra | 按量付费 | 用 GPT 旗舰模型写文案的用户 |
+| DeepSeek | deepseek-chat | 按量付费，很便宜 | 性价比首选，国内直连 |
+| 通义千问 Qwen | qwen-plus | 按量付费 | 阿里云用户、国内直连 |
+| Kimi / Moonshot | kimi-k3.1-pro | 按量付费 | 长文本、中文写作强的用户 |
+| 豆包 Doubao | 填方舟推理接入点 ID（ep- 开头）或模型 ID | 按量付费 | 火山引擎用户 |
+| xAI Grok | grok-4.7 | 按量付费 | 喜欢 Grok 风格的用户 |
+| 自定义接口 | 自己填模型名 | 取决于接口方 | WorkBuddy 本机桥接、聚合 API 等任意 OpenAI 兼容端点 |
 
 ### Key 领取地址
 - 智谱 GLM：https://open.bigmodel.cn/ ，注册登录后在控制台创建 API Key
 - 硅基流动：https://cloud.siliconflow.cn/me/account/ak ，注册登录后创建 Key
 - Gemini：https://aistudio.google.com/apikey ，用 Google 账号登录后点“Create API key”
 - Claude：https://console.anthropic.com/settings/keys
+- OpenAI：https://platform.openai.com/api-keys
+- DeepSeek：https://platform.deepseek.com/api_keys
+- 通义千问：https://bailian.console.aliyun.com/ （阿里云百炼控制台，开通 DashScope 后创建 Key）
+- Kimi：https://platform.moonshot.cn/console/api-keys
+- 豆包：https://console.volcengine.com/ark （火山方舟控制台，创建推理接入点）
+- Grok：https://console.x.ai/
 
 ## 安装
 
