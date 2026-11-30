@@ -30,6 +30,13 @@
   <option value="siliconflow">硅基流动（国内免费模型，Qwen3-8B 等）</option>
   <option value="gemini">Gemini（Google AI Studio 免费 Key 直连）</option>
   <option value="claude">Claude（Anthropic Key 直连）</option>
+  <option value="openai">OpenAI（GPT，platform.openai.com）</option>
+  <option value="deepseek">DeepSeek（便宜，platform.deepseek.com）</option>
+  <option value="qwen">通义千问 Qwen（阿里云百炼）</option>
+  <option value="kimi">Kimi / Moonshot（platform.moonshot.cn）</option>
+  <option value="doubao">豆包（火山方舟，需填接入点 ID）</option>
+  <option value="grok">Grok / xAI（console.x.ai）</option>
+  <option value="custom">自定义（任意 OpenAI 兼容接口，如 WorkBuddy 本机桥接）</option>
 </select>
 <div class="hint">国内用户推荐智谱 GLM 或硅基流动，不用代理、国内直接访问。API Key 只保存在你自己的浏览器里，不会上传到任何服务器。</div>
 
@@ -72,6 +79,79 @@
   <label for="claudeModel">模型</label>
   <input type="text" id="claudeModel">
   <div class="hint">默认 claude-haiku-4-5（便宜快速）；想质量更好可改成 claude-sonnet-4-5。</div>
+</div>
+
+<div class="section" id="section-openai">
+  <h2>OpenAI</h2>
+  <label for="openaiKey">OpenAI API Key</label>
+  <input type="password" id="openaiKey">
+  <div class="hint">在 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI Platform</a> 创建。按量付费。</div>
+  <label for="openaiModel">模型</label>
+  <input type="text" id="openaiModel">
+  <div class="hint">默认 gpt-6.2-astra（旗舰）。</div>
+</div>
+
+<div class="section" id="section-deepseek">
+  <h2>DeepSeek</h2>
+  <label for="deepseekKey">DeepSeek API Key</label>
+  <input type="password" id="deepseekKey">
+  <div class="hint">在 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">DeepSeek 开放平台</a> 创建。价格便宜。</div>
+  <label for="deepseekModel">模型</label>
+  <input type="text" id="deepseekModel">
+  <div class="hint">默认 deepseek-chat。</div>
+</div>
+
+<div class="section" id="section-qwen">
+  <h2>通义千问 Qwen</h2>
+  <label for="qwenKey">阿里云百炼 API Key</label>
+  <input type="password" id="qwenKey">
+  <div class="hint">在 <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener">阿里云百炼控制台</a> 创建 API Key，走 DashScope 兼容模式调用。</div>
+  <label for="qwenModel">模型</label>
+  <input type="text" id="qwenModel">
+  <div class="hint">默认 qwen-plus。</div>
+</div>
+
+<div class="section" id="section-kimi">
+  <h2>Kimi / Moonshot</h2>
+  <label for="kimiKey">Kimi API Key</label>
+  <input type="password" id="kimiKey">
+  <div class="hint">在 <a href="https://platform.moonshot.cn/console/api-keys" target="_blank" rel="noopener">Moonshot 开放平台</a> 创建。</div>
+  <label for="kimiModel">模型</label>
+  <input type="text" id="kimiModel">
+  <div class="hint">默认 kimi-k3.1-pro。</div>
+</div>
+
+<div class="section" id="section-doubao">
+  <h2>豆包</h2>
+  <label for="doubaoKey">火山方舟 API Key</label>
+  <input type="password" id="doubaoKey">
+  <div class="hint">在 <a href="https://console.volcengine.com/ark" target="_blank" rel="noopener">火山方舟控制台</a> 创建 API Key，并创建一个推理接入点。</div>
+  <label for="doubaoModel">模型 / 接入点 ID</label>
+  <input type="text" id="doubaoModel">
+  <div class="hint">填方舟控制台的推理接入点 ID（ep- 开头）或模型 ID。豆包没有全局默认模型名，这里必须填。</div>
+</div>
+
+<div class="section" id="section-grok">
+  <h2>Grok / xAI</h2>
+  <label for="grokKey">xAI API Key</label>
+  <input type="password" id="grokKey">
+  <div class="hint">在 <a href="https://console.x.ai/" target="_blank" rel="noopener">xAI Console</a> 创建。</div>
+  <label for="grokModel">模型</label>
+  <input type="text" id="grokModel">
+  <div class="hint">默认 grok-4.7（旗舰）。</div>
+</div>
+
+<div class="section" id="section-custom">
+  <h2>自定义</h2>
+  <label for="customUrl">接口地址（完整的 chat completions 端点）</label>
+  <input type="text" id="customUrl">
+  <div class="hint">例如 https://xxx/v1/chat/completions。本机桥接（如 WorkBuddy）一般是 http://127.0.0.1:端口/v1/chat/completions。</div>
+  <label for="customKey">API Key（可留空）</label>
+  <input type="password" id="customKey">
+  <div class="hint">本机桥接不需要 Key 时留空。</div>
+  <label for="customModel">模型</label>
+  <input type="text" id="customModel">
+  <div class="hint">必须和接口方给的模型 ID 一字不差。</div>
 </div>
 
 <label for="count">每次生成条数</label>
