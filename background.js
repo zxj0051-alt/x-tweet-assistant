@@ -180,6 +180,10 @@ function buildPrompts(task, payload, settings, count) {
   const lang = resolveLang(payload.language, settings.language);
   const isZh = lang === 'zh';
   const langName = LANGS[lang].enName;
+  // v1.7.3：语言锁定——小模型常无视 "in English" 回中文；英文模式加硬性禁令，面板拿不到英文草稿时由消息处理重试/报错。
+  const langLock = isZh ? '' : (lang === 'en'
+    ? ' Write ONLY in English. Do not include any Chinese characters.'
+    : ` Write ONLY in ${langName}.`);
   const persona = domain ? (!isZh ? `${domain}` : `${domain}领域`) : 'X';
   const humanFeelText = payload.humanFeel
     ? (!isZh
@@ -213,7 +217,7 @@ function buildPrompts(task, payload, settings, count) {
         : '推文配了图片，先看懂图片内容，再结合图片和文字写回复；如果推文几乎没有文字，就按图片内容回。')
       : '';
     const sys = !isZh
-      ? `You are the X account operator assistant for ${persona}. Write reply drafts for the tweet below: in ${langName}, don't sound like an ad. First pin down the tweet's core claim or stance in one short phrase, then answer it with a clear, considered viewpoint — agree or disagree — plus one brief reason. No generic praise, no filler, no empty agreement. Never address the author by name and never greet them by name. Do not @ the author or include any @mentions; do not add hashtags. Format: one sentence per line, separated by line breaks, without trailing periods; mirror the original tweet's line-break style. Each draft is 1-2 sentences, no more than 200 characters. ${perDraft}. ${visionText}${humanFeelText}${growthText}Output JSON only, example format: {"drafts":["full text of draft 1","full text of draft 2","full text of draft 3"]}. Don't add any other text, don't number the drafts, don't use keys like "draft1".`
+      ? `You are the X account operator assistant for ${persona}. Write reply drafts for the tweet below: in ${langName},${langLock} don't sound like an ad. First pin down the tweet's core claim or stance in one short phrase, then answer it with a clear, considered viewpoint — agree or disagree — plus one brief reason. No generic praise, no filler, no empty agreement. Never address the author by name and never greet them by name. Do not @ the author or include any @mentions; do not add hashtags. Format: one sentence per line, separated by line breaks, without trailing periods; mirror the original tweet's line-break style. Each draft is 1-2 sentences, no more than 200 characters. ${perDraft}. ${visionText}${humanFeelText}${growthText}The drafts must be entirely in ${langName}. Output JSON only, example format: {"drafts":["full text of draft 1","full text of draft 2","full text of draft 3"]}. Don't add any other text, don't number the drafts, don't use keys like "draft1".`
       : `你是${persona}的 X 账号运营助手。给下面这条推文写回复草稿：中文，不要像广告。先用一句话提炼原推文的核心观点或立场，再给出一个明确的、有过思考的观点回应（赞同或反对）加一个简短理由；不要泛泛夸、不要套话、不要空洞附和。绝不要直呼作者的名字，也不要用名字打招呼。不要 @ 作者、不要带任何 @提及；不要加 #话题标签。排版：一句话一行，用换行分句，不要用“。”结尾；参考原推文的排版风格。每条 1–2 句，200 字以内。${perDraft}。${visionText}${humanFeelText}${growthText}只输出 JSON，格式示例：{"drafts":["这是第一条草稿的全文","这是第二条草稿的全文","这是第三条草稿的全文"]}。不要加任何其他文字，不要给草稿编号，不要用"草稿1"这样的键名。`;
     // 注意：作者名字/句柄不发给模型——模型看到名字就会用名字打招呼（"Hi <名字>"），
     // 这是 v1.6.1 名字漏网的根因；名字只留在本地，供 formatDraft 做确定性兜底清洗。
@@ -230,7 +234,7 @@ function buildPrompts(task, payload, settings, count) {
     // 其他语言统一用 "Why: "（面板按这个标记拆标题和原因）。
     const reasonLabel = isZh ? '为什么值得写' : (lang === 'en' ? 'Why it is worth writing' : 'Why');
     const sys = !isZh
-      ? `You are the X account operator assistant for ${persona}. Write your answer in ${langName}. Based on the hot topics and popular tweets below on X, suggest 3 topics worth writing about today: for each, one sentence saying what to write, plus one short line starting with "${reasonLabel}: " explaining why it is worth writing (e.g. trending right now, controversial, likely to go viral). Output JSON only, example format: {"drafts":["Topic one sentence\\n${reasonLabel}: ...","Topic two sentence\\n${reasonLabel}: ...","Topic three sentence\\n${reasonLabel}: ..."]}. Don't add any other text.`
+      ? `You are the X account operator assistant for ${persona}. Write your answer in ${langName}.${langLock} Based on the hot topics and popular tweets below on X, suggest 3 topics worth writing about today: for each, one sentence saying what to write, plus one short line starting with "${reasonLabel}: " explaining why it is worth writing (e.g. trending right now, controversial, likely to go viral). Output JSON only, example format: {"drafts":["Topic one sentence\\n${reasonLabel}: ...","Topic two sentence\\n${reasonLabel}: ...","Topic three sentence\\n${reasonLabel}: ..."]}. Don't add any other text.`
       : `你是${persona}的 X 账号运营助手。根据下面 X 上的热门话题和热门推文，给出今天值得写的 3 个选题：每个选题一句话说清写什么，再加一行简短说明为什么值得写（比如正热、争议大、容易出爆款）。只输出 JSON，格式示例：{"drafts":["一句话选题1\\n为什么值得写：……","一句话选题2\\n为什么值得写：……","一句话选题3\\n为什么值得写：……"]}。不要加任何其他文字。`;
     const user = !isZh
       ? `Hot topics: ${topics.join('; ') || 'none'}\nPopular tweets:\n${tweets.map((x, i) => `${i + 1}. ${x}`).join('\n') || 'none'}`
@@ -262,7 +266,7 @@ function buildPrompts(task, payload, settings, count) {
       : '写成一个 thread：输出 3-5 条前后连贯的推文，组成一个完整的小长文，每条承接上一条、层层递进。')
     : '';
   const sys = !isZh
-    ? `You are the X account operator assistant for ${persona}. Based on the hot topics and popular tweets below on X, write new post copy: in ${langName}, ${styleHint}, ${hookText}. ${keywordText}${threadText}${angle} Don't hard-sell, don't make fortune-telling claims, don't use a superstitious tone. Format: one sentence per line, separated by line breaks, without trailing periods. Each post 60-180 words. Output JSON only, example format: {"drafts":["full text of post 1","full text of post 2","full text of post 3"]}. Don't add any other text, don't number the posts, don't use keys like "post1", and don't write "1/5" style numbering inside the text.`
+    ? `You are the X account operator assistant for ${persona}. Based on the hot topics and popular tweets below on X, write new post copy: in ${langName},${langLock} ${styleHint}, ${hookText}. ${keywordText}${threadText}${angle} Don't hard-sell, don't make fortune-telling claims, don't use a superstitious tone. Format: one sentence per line, separated by line breaks, without trailing periods. Each post 60-180 words. Output JSON only, example format: {"drafts":["full text of post 1","full text of post 2","full text of post 3"]}. Don't add any other text, don't number the posts, don't use keys like "post1", and don't write "1/5" style numbering inside the text.`
     : `你是${persona}的 X 账号运营助手。根据下面 X 上的热门话题和热门推文，写新的发帖文案：中文、${styleHint}、${hookText}。${keywordText}${threadText}${angle}不要生硬推销、不要算命断言、不要迷信口吻。排版：一句话一行，用换行分句，不要用“。”结尾。每条 60-180 字。只输出 JSON，格式示例：{"drafts":["这是第一条文案的全文","这是第二条文案的全文","这是第三条文案的全文"]}。不要加任何其他文字，不要给文案编号，不要用"文案1"这样的键名，也不要在正文里写"1/5"这样的编号。`;
   const user = !isZh
     ? `Keywords: ${keywords.join('; ') || 'none'}\nHot topics: ${topics.join('; ') || 'none'}\nPopular tweets:\n${tweets.map((x, i) => `${i + 1}. ${x}`).join('\n') || 'none'}`
@@ -340,7 +344,7 @@ async function callGemini(task, payload, settings, count) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sys }] },
       contents: [{ parts: [{ text: user }] }],
-      generationConfig: { maxOutputTokens: maxTokensFor(task), temperature: 0.9 },
+      generationConfig: { maxOutputTokens: maxTokensFor(task), temperature: 0.7 },
     }),
   }, 60000);
   const data = await res.json().catch(() => null);
@@ -403,7 +407,7 @@ async function callOpenAICompatible(task, payload, settings, count, config) {
         { role: 'user', content: user },
       ],
       max_tokens: maxTokensFor(task),
-      temperature: 0.9,
+      temperature: 0.7,
     }),
   }, 60000);
   const data = await res.json().catch(() => null);
@@ -745,7 +749,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message && message.type === 'xAssistantGenerate') {
     (async () => {
       const settings = await getSettings();
-      const result = await callAi(message.task, message.payload || {}, settings, message.count);
+      const lang = resolveLang((message.payload || {}).language, settings.language);
+      let result = await callAi(message.task, message.payload || {}, settings, message.count);
+      // v1.7.3：英文模式语言合规——GLM 常无视 in English 回中文；只留不含 CJK 的草稿，全不合规则自动重试一次，仍不行就报错而不展示中文草稿
+      if (result && result.ok && Array.isArray(result.results) && (message.task === 'reply' || message.task === 'trending' || message.task === 'topics') && lang === 'en') {
+        const CJK_RE = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u309F\u30A0-\u30FF\uAC00-\uD7AF]/;
+        const keepEn = (r) => (r && Array.isArray(r.results)) ? r.results.filter((d) => !CJK_RE.test(String(d))) : [];
+        let kept = keepEn(result);
+        if (!kept.length) {
+          const retry = await callAi(message.task, message.payload || {}, settings, message.count);
+          if (retry && retry.ok) {
+            kept = keepEn(retry);
+            if (kept.length) result = retry;
+          }
+        }
+        if (kept.length) {
+          result.results = kept;
+        } else {
+          sendResponse({ ok: false, error: '连续两次生成的都不是英文，请点“重新生成”再试一次，或换个模型' });
+          return;
+        }
+      }
       // 成稿定型后再回给面板（覆盖所有提供商，包括 Worker）；
       // 回复要把作者名字/句柄传给 formatDraft 做去名字兜底
       if (result && result.ok && Array.isArray(result.results)) {
@@ -764,6 +788,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const prompt = (message.imagePrompt || '').trim() || buildImagePrompt(message.draft || '', message.keywords || [], message.style);
       const result = await callGlmImage(prompt, settings);
       sendResponse(result);
+    })();
+    return true; // 异步回包
+  }
+
+  // 取配图文件：{ type: 'xAssistantFetchImage', url }（v1.7.3：复制图片按钮用；后台有 host 权限，不受 CORS 限制，只取图不发帖）
+  if (message && message.type === 'xAssistantFetchImage') {
+    (async () => {
+      const url = String((message.url || '')).trim();
+      if (!url || !/^https?:\/\//i.test(url)) {
+        sendResponse({ ok: false, error: '图片链接无效' });
+        return;
+      }
+      try {
+        const res = await fetchWithTimeout(url, {}, 30000);
+        if (!res.ok) {
+          sendResponse({ ok: false, error: '图片下载失败（' + res.status + '），请重试' });
+          return;
+        }
+        const blob = await res.blob();
+        if (!blob || !blob.size) {
+          sendResponse({ ok: false, error: '图片下载为空，请重试' });
+          return;
+        }
+        const buf = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        const CHUNK = 0x8000;
+        for (let i = 0; i < bytes.length; i += CHUNK) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+        }
+        sendResponse({ ok: true, dataUrl: 'data:' + (blob.type || 'image/png') + ';base64,' + btoa(bin), mime: blob.type || 'image/png' });
+      } catch (err) {
+        sendResponse({ ok: false, error: (err && err.name === 'AbortError') ? '图片下载超时（30 秒），请检查网络后重试' : '图片下载失败，请检查网络后重试' });
+      }
     })();
     return true; // 异步回包
   }

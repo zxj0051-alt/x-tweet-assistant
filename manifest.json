@@ -28,6 +28,7 @@
     "https://api.anthropic.com/*",
     "https://open.bigmodel.cn/*",
     "https://api.siliconflow.cn/*",
+    "https://*.ufileos.com/*",
     "http://127.0.0.1/*"
   ],
   "icons": {
@@ -39,7 +40,8 @@
   "name": "X推文半自动运营插件",
   "options_page": "options.html",
   "permissions": [
-    "storage"
+    "storage",
+    "clipboardWrite"
   ],
-  "version": "1.7.2"
+  "version": "1.7.3"
 }

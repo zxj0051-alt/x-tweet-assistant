@@ -383,6 +383,7 @@
       '<div class="xa-body">' +
         '<div class="xa-pane" id="pane-reply">' +
           '<div class="xa-tweet" id="reply-tweet"><span class="xa-empty">点一下任意推文，这里会显示推文内容并自动生成回复草稿。</span></div>' +
+          '<input class="xa-input" type="text" id="reply-image-desc" placeholder="推文是纯图时，在这里描述图片内容，如：帅气的罗纳尔多">' +
           '<div class="xa-label">回复语言</div>' +
           '<select class="xa-select" id="reply-language">' +
             '<option value="zh">中文回复</option>' +
@@ -464,6 +465,7 @@
         trending: panel.querySelector('#pane-trending'),
       },
       replyTweet: panel.querySelector('#reply-tweet'),
+      replyImageDesc: panel.querySelector('#reply-image-desc'),
       replyLanguage: panel.querySelector('#reply-language'),
       replyHumanFeel: panel.querySelector('#reply-humanfeel'),
       replyGrowth: panel.querySelector('#reply-growth'),
@@ -668,6 +670,12 @@
         linkBtn.textContent = '复制图片链接';
         linkBtn.addEventListener('click', () => copyText(trendingImages[i].url, linkBtn));
         wrap.appendChild(linkBtn);
+        const copyImgBtn = document.createElement('button');
+        copyImgBtn.className = 'xa-mini';
+        copyImgBtn.type = 'button';
+        copyImgBtn.textContent = '复制图片';
+        copyImgBtn.addEventListener('click', () => copyImage(trendingImages[i].url, copyImgBtn));
+        wrap.appendChild(copyImgBtn);
         item.appendChild(wrap);
       }
       list.appendChild(item);
@@ -691,6 +699,39 @@
     const old = btn.textContent;
     btn.textContent = '已复制';
     setTimeout(() => { btn.textContent = old; }, 1500);
+  }
+
+  // 复制图片本体到剪贴板（v1.7.3）：后台取图（不受 CORS 限制），再用 ClipboardItem 写图片；只复制，不自动粘贴、不自动发帖
+  async function copyImage(url, btn) {
+    const old = btn.textContent;
+    btn.textContent = '取图中…';
+    btn.disabled = true;
+    const done = (msg, ms) => { btn.textContent = msg; setTimeout(() => { btn.textContent = old; btn.disabled = false; }, ms || 1500); };
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'xAssistantFetchImage', url });
+      if (!res || !res.ok || !res.dataUrl) { done((res && res.error) || '复制失败，请重试', 2500); return; }
+      let blob = await (await fetch(res.dataUrl)).blob();
+      // 剪贴板只接受 png/jpeg；其他格式经 canvas 转成 png（data URL 同源，画布不污染）
+      if (blob.type !== 'image/png' && blob.type !== 'image/jpeg') {
+        blob = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const c = document.createElement('canvas');
+              c.width = img.naturalWidth; c.height = img.naturalHeight;
+              c.getContext('2d').drawImage(img, 0, 0);
+              c.toBlob((b) => (b ? resolve(b) : reject(new Error('convert'))), 'image/png');
+            } catch (e) { reject(e); }
+          };
+          img.onerror = () => reject(new Error('load'));
+          img.src = res.dataUrl;
+        });
+      }
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+      done('已复制');
+    } catch (e) {
+      done('复制失败，请重试', 2500);
+    }
   }
 
   // ================= AI 调用 =================
@@ -718,8 +759,10 @@
     setStatus('reply', '正在生成…');
     let res = null;
     try {
+      // v1.7.3：纯图描述——输入框有内容时用它当推文正文，走文字提供商，不走视觉识别
+      const descText = (els.replyImageDesc && els.replyImageDesc.value || '').trim();
       res = await callGenerate('reply', {
-        tweet: { author: currentTweet.author, handle: currentTweet.handle, text: currentTweet.text, images: currentTweet.images || [] },
+        tweet: { author: currentTweet.author, handle: currentTweet.handle, text: descText || currentTweet.text, images: currentTweet.images || [] },
         language: panelLanguage,
         humanFeel: panelHumanFeel,
         growthMode: panelGrowthMode,
@@ -751,8 +794,10 @@
     let res = null;
     try {
       // 单条重新生成：用这条原来对应的风格和角度，保持三条各不相同
+      // v1.7.3：纯图描述——沿用输入框里的描述当推文正文
+      const descText = (els.replyImageDesc && els.replyImageDesc.value || '').trim();
       res = await callGenerate('reply', {
-        tweet: { author: currentTweet.author, handle: currentTweet.handle, text: currentTweet.text, images: currentTweet.images || [] },
+        tweet: { author: currentTweet.author, handle: currentTweet.handle, text: descText || currentTweet.text, images: currentTweet.images || [] },
         style: replyStyles[index] || undefined,
         angle: replyAngles[index] || undefined,
         language: panelLanguage,
@@ -1072,6 +1117,7 @@ function grabTrending() {
   // 收到一条新推文：更新面板，打开面板，自动生成回复
   function onTweetCaptured(tweet, auto) {
     currentTweet = tweet;
+    if (els.replyImageDesc) els.replyImageDesc.value = '';
     renderReplyTweet();
     setPanelOpen(true);
     switchTab('reply');
