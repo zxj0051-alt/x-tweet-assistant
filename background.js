@@ -585,29 +585,129 @@ function buildImagePrompt(draft, keywords, style) {
   return `${styleWord}, ${kw ? `about ${kw}` : 'about a trending topic'}${core ? `. Visual concept inspired by this post: "${core}"` : ''}. Bold composition, high contrast, no text, no words, no watermark.`;
 }
 
-// 生成配图：智谱 CogView-3-Flash（免费模型，和文本共用同一个 GLM Key；
-// 返回的图片链接约 1 小时后失效，拿到后要尽快保存）。不论当前 provider 是谁都走这里，
-// 和纯图回复走 GLM-4V-Flash 的做法一致。
+// 生成配图：主通道智谱 CogView-3-Flash（免费模型，和文本共用同一个 GLM Key），
+// 失败自动换备用通道硅基流动 Kolors（免费模型，复用设置里的 siliconKey）再试；
+// 每个通道失败后自动重试一次。返回的图片链接约 1 小时后失效，拿到后要尽快保存。
+// 不论当前 provider 是谁都走这里，和纯图回复走 GLM-4V-Flash 的做法一致。
+// 两个通道都失败时，报错会提示找 Muse 在聊天里生成图片（兜底在聊天窗口，不在插件里）。
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// 生图串行队列：免费档并发限制严，同一时刻只跑一个生图请求，两次请求之间至少间隔 2 秒。
+let imageQueue = Promise.resolve();
+let lastImageRequestAt = 0;
+const IMAGE_MIN_GAP_MS = 2000;
+function queueImageJob(job) {
+  const run = imageQueue.then(async () => {
+    const gap = IMAGE_MIN_GAP_MS - (Date.now() - lastImageRequestAt);
+    if (gap > 0) await sleep(gap);
+    try {
+      return await job();
+    } finally {
+      lastImageRequestAt = Date.now();
+    }
+  });
+  imageQueue = run.catch(() => {}); // 本次失败也不卡住下一个排队请求
+  return run;
+}
+
+// 把一次生图 HTTP 失败翻译成中文原因（status 为 HTTP 状态码，data 为解析后的响应体）
+function imageHttpReason(status, data) {
+  const msg = data && data.error ? (typeof data.error === 'string' ? data.error : (data.error.message || '')) : '';
+  const tail = msg ? `（${msg}）` : '';
+  if (status === 401 || status === 403) return 'Key 无效或没权限，请检查 Key' + tail;
+  if (status === 429) return '请求太频繁被限流，稍后再试' + tail;
+  if (status >= 500) return `服务暂时不可用（HTTP ${status}）` + tail;
+  return `请求失败（HTTP ${status}）` + tail;
+}
+
+// 单次调用智谱 CogView-3-Flash：{ ok, url } 或 { ok: false, reason }
+async function callCogViewOnce(imagePrompt, glmKey) {
+  try {
+    const res = await fetchWithTimeout('https://open.bigmodel.cn/api/paas/v4/images/generations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${glmKey}`,
+      },
+      body: JSON.stringify({ model: 'cogview-3-flash', prompt: imagePrompt, size: '1024x1024' }),
+    }, 120000);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data) };
+    if (!data) return { ok: false, reason: '没返回可用数据，请重试' };
+    const url = Array.isArray(data.data) && data.data[0] ? data.data[0].url : '';
+    if (!url) return { ok: false, reason: '没返回图片，请重试' };
+    return { ok: true, url };
+  } catch (err) {
+    if (err && err.name === 'AbortError') return { ok: false, reason: '生成超时，请重试' };
+    return { ok: false, reason: '网络请求失败，请检查网络后重试' };
+  }
+}
+
+// 单次调用硅基流动 Kolors（备用通道；响应是 { images: [{ url }] }，
+// 也兼容 OpenAI 风格的 { data: [{ url }] }）。
+// 字段依据：SiliconFlow 图片接口文档 /v1/images/generations：model / prompt / image_size。
+async function callKolorsOnce(imagePrompt, siliconKey) {
+  try {
+    const res = await fetchWithTimeout('https://api.siliconflow.cn/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${siliconKey}`,
+      },
+      body: JSON.stringify({ model: 'Kwai-Kolors/Kolors', prompt: imagePrompt, image_size: '1024x1024' }),
+    }, 120000);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data) };
+    if (!data) return { ok: false, reason: '没返回可用数据，请重试' };
+    const url = (Array.isArray(data.images) && data.images[0] && data.images[0].url)
+      || (Array.isArray(data.data) && data.data[0] ? data.data[0].url : '');
+    if (!url) return { ok: false, reason: '没返回图片，请重试' };
+    return { ok: true, url };
+  } catch (err) {
+    if (err && err.name === 'AbortError') return { ok: false, reason: '生成超时，请重试' };
+    return { ok: false, reason: '网络请求失败，请检查网络后重试' };
+  }
+}
+
+// 一个通道最多试 2 次（首次 + 自动重试 1 次），两次之间等 2 秒；返回最后一次失败的原因
+async function tryImageChannel(channelFn) {
+  let lastReason = '未知错误';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(2000);
+    const r = await channelFn();
+    if (r.ok) return r;
+    lastReason = r.reason || lastReason;
+  }
+  return { ok: false, reason: lastReason };
+}
+
 async function callGlmImage(imagePrompt, settings) {
   const glmKey = (settings.glmKey || '').trim();
   if (!glmKey) return { ok: false, error: '生成配图需要填 GLM Key（设置页 → 智谱 GLM，免费领取；配图走免费的 CogView-3-Flash 模型）' };
-  const res = await fetchWithTimeout('https://open.bigmodel.cn/api/paas/v4/images/generations', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${glmKey}`,
-    },
-    body: JSON.stringify({ model: 'cogview-3-flash', prompt: imagePrompt, size: '1024x1024' }),
-  }, 120000);
-  const data = await res.json().catch(() => null);
-  if (data && data.error) {
-    const msg = typeof data.error === 'string' ? data.error : (data.error.message || '未知错误');
-    return { ok: false, error: `配图生成失败：${msg}` };
+  const failures = [];
+  let result;
+  try {
+    result = await queueImageJob(async () => {
+      const main = await tryImageChannel(() => callCogViewOnce(imagePrompt, glmKey));
+      if (main.ok) return main;
+      failures.push(`智谱 CogView：${main.reason}`);
+      const siliconKey = (settings.siliconKey || '').trim();
+      if (!siliconKey) {
+        failures.push('备用通道未启用（设置页 → 硅基流动，填 API Key 后可用）');
+        return { ok: false };
+      }
+      const backup = await tryImageChannel(() => callKolorsOnce(imagePrompt, siliconKey));
+      if (backup.ok) return backup;
+      failures.push(`硅基流动 Kolors：${backup.reason}`);
+      return { ok: false };
+    });
+  } catch (err) {
+    return { ok: false, error: '配图生成失败（内部错误，请重试）。可以找 Muse 在聊天里生成图片。' };
   }
-  if (!res.ok || !data) return { ok: false, error: '配图生成请求失败，请检查 GLM Key 与网络，稍后再试' };
-  const url = data && Array.isArray(data.data) && data.data[0] ? data.data[0].url : '';
-  if (!url) return { ok: false, error: '配图生成未返回图片，请稍后再试' };
-  return { ok: true, url, imagePrompt };
+  if (result && result.ok) return { ok: true, url: result.url, imagePrompt };
+  return { ok: false, error: `配图生成失败（${failures.join('；')}）。可以找 Muse 在聊天里生成图片。` };
 }
 
 // 按提供商分发；网络不通、超时、后端未上线时统一给友好提示

@@ -832,34 +832,97 @@
 
   // 抓取热门：抓热搜话题（按帖子数排，最热在前）+ 高互动推文，再从推文里提关键词，
   // 一起展示成可点的热词，不直接生成；等用户选好热词、选好风格，再点“生成文案”。
-  function grabTrending() {
-    if (generating) return;
-    const topics = extractTrendingTopics();
-    const top = extractTopTweets(TRENDING_TOP_N);
-    trendingContext = { topics, tweets: top };
-    // 从高互动推文里提关键词，补到热搜话题后面（去掉和热搜重复的）
-    const keywords = extractKeywordsFromTweets(top, 8).filter((w) => !topics.some((t) => t.toLowerCase() === String(w).toLowerCase()));
-    scrapedTopics = [...topics, ...keywords];
+// 热门缓存：上次成功抓到的热词存在 chrome.storage.local（带时间戳），24 小时内有效。
+// 抓取失败时用它顶上，不至于静默空白；存取失败不影响本次抓取。
+const TRENDING_CACHE_KEY = 'xaTrendingCache';
+const TRENDING_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-    if (!topics.length && !top.length) {
-      els.trendingContext.innerHTML = '';
-      setStatus('trending', '没抓到热门内容，刷新一下页面再试', true);
-      renderHotwordChips();
+function saveTrendingCache(topics, keywords, top) {
+  try {
+    const payload = {};
+    payload[TRENDING_CACHE_KEY] = { topics: topics || [], keywords: keywords || [], tweets: top || [], savedAt: Date.now() };
+    chrome.storage.local.set(payload, () => {});
+  } catch (e) { /* 忽略 */ }
+}
+
+function loadTrendingCache(cb) {
+  try {
+    chrome.storage.local.get([TRENDING_CACHE_KEY], (items) => {
+      const c = items && items[TRENDING_CACHE_KEY];
+      cb(c && Array.isArray(c.topics) && c.savedAt ? c : null);
+    });
+  } catch (e) { cb(null); }
+}
+
+// 同步读一次页面：热搜话题 + 时间线高互动推文 + 推文关键词
+function scrapeTrendingOnce() {
+  const topics = extractTrendingTopics();
+  const top = extractTopTweets(TRENDING_TOP_N);
+  const keywords = extractKeywordsFromTweets(top, 8).filter((w) => !topics.some((t) => t.toLowerCase() === String(w).toLowerCase()));
+  return { topics, keywords, top };
+}
+
+// 用抓到的内容渲染面板（新抓到和缓存恢复共用）
+function applyTrendingResult(topics, keywords, top, statusText) {
+  trendingContext = { topics, tweets: top };
+  scrapedTopics = [...topics, ...keywords];
+  let ctx = '';
+  if (top.length) {
+    ctx += '<div>已抓到高互动推文 ' + top.length + ' 条（最高 ' + formatCount(top[0].score) + ' 互动），生成时会一起参考。</div>';
+  }
+  els.trendingContext.innerHTML = ctx;
+  // 默认把抓到的前 3 个热搜话题选上，自己加的热词也默认选中，用户可以再点着改
+  selectedHotWords = new Set(topics.slice(0, 3));
+  customHotWords.forEach((w) => selectedHotWords.add(w));
+  renderHotwordChips();
+  setStatus('trending', statusText);
+}
+
+// 抓到热门后的成功提示文案
+function trendingSuccessStatus(topics, keywords) {
+  return topics.length
+    ? '已抓到 ' + topics.length + ' 个热搜话题（按热度排序）' + (keywords.length ? '和 ' + keywords.length + ' 个推文关键词' : '') + '，选好热词和风格后点“生成文案”。'
+    : '没抓到热搜话题，可以自己添加热词再生成。';
+}
+
+// 抓取热门：页面抓取失败时自动重试一次；仍失败则用 24 小时内的缓存；
+// 缓存也没有或已过期，才显示明确的失败状态，不静默空白。
+function grabTrending() {
+  if (generating) return;
+  const first = scrapeTrendingOnce();
+  if (first.topics.length || first.top.length) {
+    saveTrendingCache(first.topics, first.keywords, first.top);
+    applyTrendingResult(first.topics, first.keywords, first.top, trendingSuccessStatus(first.topics, first.keywords));
+    return;
+  }
+  // 第一次没抓到：页面可能还在加载，等 1.5 秒再试一次
+  setStatus('trending', '没抓到热门内容，正在重试…');
+  setTimeout(() => {
+    const second = scrapeTrendingOnce();
+    if (second.topics.length || second.top.length) {
+      saveTrendingCache(second.topics, second.keywords, second.top);
+      applyTrendingResult(second.topics, second.keywords, second.top, trendingSuccessStatus(second.topics, second.keywords));
       return;
     }
-    let ctx = '';
-    if (top.length) {
-      ctx += '<div>已抓到高互动推文 ' + top.length + ' 条（最高 ' + formatCount(top[0].score) + ' 互动），生成时会一起参考。</div>';
-    }
-    els.trendingContext.innerHTML = ctx;
-    // 默认把抓到的前 3 个热搜话题选上，自己加的热词也默认选中，用户可以再点着改
-    selectedHotWords = new Set(topics.slice(0, 3));
-    customHotWords.forEach((w) => selectedHotWords.add(w));
-    renderHotwordChips();
-    setStatus('trending', topics.length
-      ? '已抓到 ' + topics.length + ' 个热搜话题（按热度排序）' + (keywords.length ? '和 ' + keywords.length + ' 个推文关键词' : '') + '，选好热词和风格后点“生成文案”。'
-      : '没抓到热搜话题，可以自己添加热词再生成。');
-  }
+    // 两次都没抓到：用 24 小时内的缓存顶上
+    loadTrendingCache((cached) => {
+      const fresh = cached && (Date.now() - (cached.savedAt || 0)) < TRENDING_CACHE_TTL_MS
+        && ((cached.topics && cached.topics.length) || (cached.tweets && cached.tweets.length));
+      if (fresh) {
+        const when = new Date(cached.savedAt);
+        const stamp = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
+        applyTrendingResult(cached.topics || [], cached.keywords || [], cached.tweets || [],
+          '这次没抓到最新热门，用的是 ' + stamp + ' 缓存的热词（可能不是最新的），也可以自己添加热词再生成。');
+        return;
+      }
+      trendingContext = { topics: [], tweets: [] };
+      scrapedTopics = [];
+      els.trendingContext.innerHTML = '';
+      renderHotwordChips();
+      setStatus('trending', '热点抓取失败，请稍后重试（也可以自己添加热词再生成）', true);
+    });
+  }, 1500);
+}
 
   // 今日选题：根据已抓的热点话题 + 高互动推文，让 AI 给出今天值得写的 3 个选题。
   // 没抓过热点时先自动抓一次。点一个选题就把它加进热词，再点“生成文案”。
