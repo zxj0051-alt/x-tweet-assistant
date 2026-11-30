@@ -635,7 +635,7 @@ async function callCogViewOnce(imagePrompt, glmKey) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${glmKey}`,
       },
-      body: JSON.stringify({ model: 'cogview-3-flash', prompt: imagePrompt, size: '1024x1024' }),
+      body: JSON.stringify({ model: 'cogview-3-flash', prompt: imagePrompt, size: '1024x1024', watermark: false }),
     }, 120000);
     const data = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data) };
