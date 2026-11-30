@@ -40,6 +40,7 @@ const DEFAULT_SETTINGS = {
   domain: '',
   style: '自然口语',
   language: 'zh', // 默认出文语言：zh 中文 / en English（面板和设置页共用）
+  uiLanguage: 'zh', // 界面语言：zh 中文 / en English / ja / ko / de / fr / es / pt / it / ru / ar（面板和设置页的显示语言，和出文语言 language 键分开）
 };
 
 // 从 chrome.storage.sync 读设置，缺失的字段用默认值补齐
@@ -77,7 +78,7 @@ const STYLE_ZH = { 'Casual': '自然口语', 'Insightful': '专业干货', 'Witt
 function normalizeStyle(s) {
   return STYLE_ZH[s] || s;
 }
-// 生成语言（v1.7.0 扩展）：界面保持中文，只扩展生成语言。
+// 生成语言（v1.7.0 扩展到 11 种）；界面语言是另一个键 uiLanguage（v1.7.5），后台报错按它出。
 // label：下拉显示名；enName：拼进英文提示词里的语言名（"in Japanese" 这类）。
 const LANGS = {
   zh: { label: '中文', enName: 'Chinese' },
@@ -99,6 +100,81 @@ function resolveLang(payloadLang, settingsLang) {
   if (LANG_CODES.includes(settingsLang)) return settingsLang;
   return 'zh';
 }
+
+  // ================= 界面语言：后台报错（v1.7.5） =================
+  // 后台自己拼的提示按界面语言出（settings.uiLanguage，缺省中文）；
+  // 提供商接口原样返回的错误文本不翻。ERR 值的顺序与 LANG_CODES 一一对应。
+  const ERR = {
+    keyMissing: ['请先在设置里填 {label} API Key（{hint}）', 'Please add your {label} API key in Settings ({hint})', '設定で {label} の API キーを入力してください（{hint}）', '설정에서 {label} API 키를 입력하세요({hint})', 'Bitte trage deinen {label}-API-Key in den Einstellungen ein ({hint})', 'Veuillez renseigner votre clé API {label} dans les réglages ({hint})', 'Añade tu clave API de {label} en Ajustes ({hint})', 'Adicione sua chave de API {label} nas Configurações ({hint})', 'Inserisci la chiave API {label} nelle Impostazioni ({hint})', 'Укажите API-ключ {label} в настройках ({hint})', 'يرجى إضافة مفتاح API الخاص بـ {label} في الإعدادات ({hint})'],
+    providerError: ['{label} 报错：{msg}', '{label} error: {msg}', '{label} エラー：{msg}', '{label} 오류: {msg}', '{label}-Fehler: {msg}', 'Erreur {label} : {msg}', 'Error de {label}: {msg}', 'Erro {label}: {msg}', 'Errore {label}: {msg}', 'Ошибка {label}: {msg}', 'خطأ {label}: {msg}'],
+    reqFail: ['{label} 请求失败，请检查 Key 与网络，稍后再试', '{label} request failed. Check your key and network, then retry.', '{label} のリクエストに失敗しました。キーとネットワークを確認して再試行してください', '{label} 요청 실패. 키와 네트워크를 확인한 뒤 다시 시도하세요.', '{label}-Anfrage fehlgeschlagen. Prüfe Key und Netzwerk und versuche es erneut.', 'La requête {label} a échoué. Vérifiez la clé et le réseau, puis réessayez.', 'La solicitud de {label} falló. Revisa la clave y la red, e inténtalo de nuevo.', 'A solicitação {label} falhou. Verifique a chave e a rede e tente novamente.', 'La richiesta {label} non è riuscita. Controlla chiave e rete, poi riprova.', 'Запрос {label} не выполнен. Проверьте ключ и сеть, затем повторите.', 'فشل طلب {label}. تحقق من المفتاح والشبكة ثم أعد المحاولة.'],
+    noDrafts: ['{label} 未返回可用文案，请稍后再试', '{label} returned no usable drafts. Please try again later.', '{label} から使える文案が返ってきませんでした。後でもう一度お試しください', '{label}에서 사용 가능한 문구가 반환되지 않았습니다. 나중에 다시 시도하세요.', '{label} hat keine brauchbaren Entwürfe geliefert. Bitte später erneut versuchen.', '{label} n’a renvoyé aucun brouillon utilisable. Veuillez réessayer plus tard.', '{label} no devolvió borradores utilizables. Inténtalo de nuevo más tarde.', '{label} não retornou rascunhos utilizáveis. Tente novamente mais tarde.', '{label} non ha restituito bozze utilizzabili. Riprova più tardi.', '{label} не вернул подходящих черновиков. Попробуйте позже.', 'لم يُرجع {label} أي مسودات قابلة للاستخدام. حاول مجددًا لاحقًا.'],
+    doubaoNoModel: ['请先在设置页填豆包的推理接入点 ID（方舟控制台创建，ep- 开头）或模型 ID，如 doubao-seed-1-6-251015', 'Please add your Doubao inference endpoint ID (created in the Ark console, starting with ep-) or model ID in Settings, e.g. doubao-seed-1-6-251015', '設定で豆包の推論エンドポイント ID（方舟コンソールで作成、ep- で始まるもの）またはモデル ID を入力してください（例：doubao-seed-1-6-251015）', '설정에서 Doubao 추론 엔드포인트 ID(Ark 콘솔에서 생성, ep-로 시작) 또는 모델 ID를 입력하세요(예: doubao-seed-1-6-251015)', 'Bitte trage in den Einstellungen die Doubao-Inferenz-Endpunkt-ID (in der Ark-Konsole erstellt, beginnt mit ep-) oder Modell-ID ein, z. B. doubao-seed-1-6-251015', 'Veuillez renseigner dans les réglages l’ID du point d’inférence Doubao (créé dans la console Ark, commençant par ep-) ou l’ID du modèle, p. ex. doubao-seed-1-6-251015', 'Añade en Ajustes el ID del punto de inferencia de Doubao (creado en la consola Ark, empieza por ep-) o el ID del modelo, p. ej. doubao-seed-1-6-251015', 'Adicione nas Configurações o ID do endpoint de inferência Doubao (criado no console Ark, começando com ep-) ou o ID do modelo, ex.: doubao-seed-1-6-251015', 'Inserisci nelle Impostazioni l’ID dell’endpoint di inferenza Doubao (creato nella console Ark, inizia con ep-) o l’ID del modello, es. doubao-seed-1-6-251015', 'Укажите в настройках ID точки инференса Doubao (создаётся в консоли Ark, начинается с ep-) или ID модели, напр. doubao-seed-1-6-251015', 'يرجى إضافة معرّف نقطة استدلال Doubao (يُنشأ في وحدة تحكم Ark ويبدأ بـ ep-) أو معرّف النموذج في الإعدادات، مثل doubao-seed-1-6-251015'],
+    customNoUrl: ['请先在设置页填自定义接口地址（完整的 chat completions 端点，如 https://xxx/v1/chat/completions）', 'Please add your custom endpoint URL in Settings (the full chat completions endpoint, e.g. https://xxx/v1/chat/completions)', '設定でカスタム接口のアドレスを入力してください（chat completions エンドポイントの完全な URL。例：https://xxx/v1/chat/completions）', '설정에서 사용자 지정 인터페이스 주소(전체 chat completions 엔드포인트, 예: https://xxx/v1/chat/completions)를 입력하세요.', 'Bitte trage in den Einstellungen die benutzerdefinierte Endpunkt-URL ein (vollständiger Chat-Completions-Endpunkt, z. B. https://xxx/v1/chat/completions)', 'Veuillez renseigner dans les réglages l’URL de votre endpoint personnalisé (l’endpoint chat completions complet, p. ex. https://xxx/v1/chat/completions)', 'Añade en Ajustes la URL de tu interfaz personalizada (el endpoint completo de chat completions, p. ej. https://xxx/v1/chat/completions)', 'Adicione nas Configurações a URL da sua interface personalizada (o endpoint completo de chat completions, ex.: https://xxx/v1/chat/completions)', 'Inserisci nelle Impostazioni l’URL dell’endpoint personalizzato (l’endpoint chat completions completo, es. https://xxx/v1/chat/completions)', 'Укажите в настройках адрес пользовательского интерфейса (полный эндпоинт chat completions, напр. https://xxx/v1/chat/completions)', 'يرجى إضافة عنوان الواجهة المخصصة في الإعدادات (نقطة نهاية chat completions الكاملة، مثل https://xxx/v1/chat/completions)'],
+    customNoModel: ['请先在设置页填自定义接口的模型名称（必须和接口方给的模型 ID 一字不差）', 'Please add your custom interface’s model name in Settings (must match the model ID from the provider exactly)', '設定でカスタム接口のモデル名を入力してください（接口側のモデル ID と一字一句同じである必要があります）', '설정에서 사용자 지정 인터페이스의 모델 이름을 입력하세요(제공업체의 모델 ID와 정확히 일치해야 함)', 'Bitte trage in den Einstellungen den Modellnamen der benutzerdefinierten Schnittstelle ein (muss exakt mit der Modell-ID des Anbieters übereinstimmen)', 'Veuillez renseigner dans les réglages le nom du modèle de votre interface personnalisée (il doit correspondre exactement à l’ID du modèle du fournisseur)', 'Añade en Ajustes el nombre del modelo de tu interfaz personalizada (debe coincidir exactamente con el ID del modelo del proveedor)', 'Adicione nas Configurações o nome do modelo da sua interface personalizada (deve ser idêntico ao ID do modelo do provedor)', 'Inserisci nelle Impostazioni il nome del modello dell’interfaccia personalizzata (deve corrispondere esattamente all’ID del modello del provider)', 'Укажите в настройках имя модели пользовательского интерфейса (должно точно совпадать с ID модели провайдера)', 'يرجى إضافة اسم نموذج الواجهة المخصصة في الإعدادات (يجب أن يطابق معرّف النموذج من المزود تمامًا)'],
+    visionNoKey: ['纯图回复需要填 GLM Key（设置页 → 智谱 GLM，免费领取）', 'Image-only replies need a GLM key (Settings → Zhipu GLM, free).', '画像のみの返信には GLM キーが必要です（設定 → 智譜 GLM、無料で取得可）', '이미지만 있는 답글에는 GLM 키가 필요합니다(설정 → Zhipu GLM, 무료).', 'Für Antworten auf reine Bilder ist ein GLM-Key nötig (Einstellungen → Zhipu GLM, kostenlos).', 'Les réponses aux images seules nécessitent une clé GLM (Réglages → Zhipu GLM, gratuite).', 'Las respuestas a imágenes necesitan una clave GLM (Ajustes → Zhipu GLM, gratis).', 'Respostas a imagens precisam de uma chave GLM (Configurações → Zhipu GLM, grátis).', 'Le risposte alle sole immagini richiedono una chiave GLM (Impostazioni → Zhipu GLM, gratuita).', 'Для ответов на изображения нужен ключ GLM (Настройки → Zhipu GLM, бесплатно).', 'الردود على الصور فقط تحتاج إلى مفتاح GLM (الإعدادات ← Zhipu GLM، مجاني).'],
+    imageNoKey: ['生成配图需要填 GLM Key（设置页 → 智谱 GLM，免费领取；配图走免费的 CogView-3-Flash 模型）', 'Generating images needs a GLM key (Settings → Zhipu GLM, free; images use the free CogView-3-Flash model).', '配図の生成には GLM キーが必要です（設定 → 智譜 GLM、無料で取得可。配図は無料の CogView-3-Flash モデルを使用）', '이미지 생성에는 GLM 키가 필요합니다(설정 → Zhipu GLM, 무료. 이미지는 무료 CogView-3-Flash 모델 사용).', 'Zum Generieren von Bildern ist ein GLM-Key nötig (Einstellungen → Zhipu GLM, kostenlos; Bilder nutzen das kostenlose CogView-3-Flash-Modell).', 'La génération d’images nécessite une clé GLM (Réglages → Zhipu GLM, gratuite ; les images utilisent le modèle gratuit CogView-3-Flash).', 'Generar imágenes necesita una clave GLM (Ajustes → Zhipu GLM, gratis; las imágenes usan el modelo gratuito CogView-3-Flash).', 'Gerar imagens precisa de uma chave GLM (Configurações → Zhipu GLM, grátis; as imagens usam o modelo gratuito CogView-3-Flash).', 'La generazione di immagini richiede una chiave GLM (Impostazioni → Zhipu GLM, gratuita; le immagini usano il modello gratuito CogView-3-Flash).', 'Для создания изображений нужен ключ GLM (Настройки → Zhipu GLM, бесплатно; изображения — бесплатная модель CogView-3-Flash).', 'يتطلب إنشاء الصور مفتاح GLM (الإعدادات ← Zhipu GLM، مجاني؛ تستخدم الصور نموذج CogView-3-Flash المجاني).'],
+    imageInternal: ['配图生成失败（内部错误，请重试）。可以找 Muse 在聊天里生成图片。', 'Image generation failed (internal error, please retry). You can ask Muse to generate an image in chat.', '配図の生成に失敗しました（内部エラー、再試行してください）。チャットで Muse に画像生成を頼むこともできます。', '이미지 생성 실패(내부 오류, 다시 시도하세요). 채팅에서 Muse에게 이미지 생성을 요청할 수 있습니다.', 'Bilderstellung fehlgeschlagen (interner Fehler, bitte erneut versuchen). Du kannst Muse im Chat bitten, ein Bild zu generieren.', 'Échec de la génération d’image (erreur interne, veuillez réessayer). Vous pouvez demander à Muse de générer une image dans le chat.', 'Error al generar la imagen (error interno, inténtalo de nuevo). Puedes pedirle a Muse que genere una imagen en el chat.', 'Falha ao gerar a imagem (erro interno, tente novamente). Você pode pedir ao Muse para gerar uma imagem no chat.', 'Generazione immagine non riuscita (errore interno, riprova). Puoi chiedere a Muse di generare un’immagine in chat.', 'Не удалось создать изображение (внутренняя ошибка, попробуйте ещё раз). Можно попросить Muse создать изображение в чате.', 'فشل إنشاء الصورة (خطأ داخلي، حاول مجددًا). يمكنك أن تطلب من Muse إنشاء صورة في الدردشة.'],
+    imageFailed: ['配图生成失败（{failures}）。可以找 Muse 在聊天里生成图片。', 'Image generation failed ({failures}). You can ask Muse to generate an image in chat.', '配図の生成に失敗しました（{failures}）。チャットで Muse に画像生成を頼むこともできます。', '이미지 생성 실패({failures}). 채팅에서 Muse에게 이미지 생성을 요청할 수 있습니다.', 'Bilderstellung fehlgeschlagen ({failures}). Du kannst Muse im Chat bitten, ein Bild zu generieren.', 'Échec de la génération d’image ({failures}). Vous pouvez demander à Muse de générer une image dans le chat.', 'Error al generar la imagen ({failures}). Puedes pedirle a Muse que genere una imagen en el chat.', 'Falha ao gerar a imagem ({failures}). Você pode pedir ao Muse para gerar uma imagem no chat.', 'Generazione immagine non riuscita ({failures}). Puoi chiedere a Muse di generare un’immagine in chat.', 'Не удалось создать изображение ({failures}). Можно попросить Muse создать изображение в чате.', 'فشل إنشاء الصورة ({failures}). يمكنك أن تطلب من Muse إنشاء صورة في الدردشة.'],
+    imageChanCogview: ['智谱 CogView：{reason}', 'Zhipu CogView: {reason}', '智譜 CogView：{reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView : {reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView: {reason}', 'Zhipu CogView: {reason}'],
+    imageChanKolors: ['硅基流动 Kolors：{reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors：{reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors : {reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors: {reason}', 'SiliconFlow Kolors: {reason}'],
+    imageBackupOff: ['备用通道未启用（设置页 → 硅基流动，填 API Key 后可用）', 'Backup channel is off (Settings → SiliconFlow — add an API key to enable it).', '予備チャンネルは無効です（設定 → SiliconFlow で API キーを入力すると使えます）', '백업 채널이 꺼져 있습니다(설정 → SiliconFlow에서 API 키를 입력하면 사용 가능).', 'Ersatzkanal ist aus (Einstellungen → SiliconFlow — API-Key eintragen, um ihn zu aktivieren).', 'Canal de secours désactivé (Réglages → SiliconFlow — ajoutez une clé API pour l’activer).', 'Canal de respaldo desactivado (Ajustes → SiliconFlow: añade una clave API para activarlo).', 'Canal de backup desativado (Configurações → SiliconFlow — adicione uma chave de API para ativar).', 'Canale di riserva disattivato (Impostazioni → SiliconFlow: aggiungi una chiave API per attivarlo).', 'Резервный канал отключён (Настройки → SiliconFlow — добавьте API-ключ, чтобы включить).', 'القناة الاحتياطية متوقفة (الإعدادات ← SiliconFlow — أضف مفتاح API لتفعيلها).'],
+    timeout: ['请求超时（60 秒），请检查网络后重试', 'Request timed out (60s). Check your network and retry.', 'リクエストがタイムアウトしました（60秒）。ネットワークを確認して再試行してください', '요청 시간 초과(60초). 네트워크를 확인한 뒤 다시 시도하세요.', 'Anfrage abgelaufen (60 s). Bitte Netzwerk prüfen und erneut versuchen.', 'Requête expirée (60 s). Vérifiez le réseau puis réessayez.', 'La solicitud agotó el tiempo (60 s). Revisa la red e inténtalo de nuevo.', 'A solicitação expirou (60 s). Verifique a rede e tente novamente.', 'Richiesta scaduta (60 s). Controlla la rete e riprova.', 'Время запроса истекло (60 с). Проверьте сеть и повторите.', 'انتهت مهلة الطلب (60 ثانية). تحقق من الشبكة وأعد المحاولة.'],
+    backendDown: ['后端未就绪/请求失败，请稍后再试', 'Backend not ready / request failed. Please try again later.', 'バックエンドの準備ができていないか、リクエストに失敗しました。後でもう一度お試しください', '백엔드가 준비되지 않았거나 요청에 실패했습니다. 나중에 다시 시도하세요.', 'Backend nicht bereit / Anfrage fehlgeschlagen. Bitte später erneut versuchen.', 'Backend non prêt / requête échouée. Veuillez réessayer plus tard.', 'Backend no listo / solicitud fallida. Inténtalo de nuevo más tarde.', 'Backend não pronto / solicitação falhou. Tente novamente mais tarde.', 'Backend non pronto / richiesta non riuscita. Riprova più tardi.', 'Бэкенд не готов / запрос не выполнен. Попробуйте позже.', 'الخلفية غير جاهزة / فشل الطلب. حاول مجددًا لاحقًا.'],
+    notEnglish: ['连续两次生成的都不是英文，请点“重新生成”再试一次，或换个模型', 'The last two generations weren’t in English. Click “Regenerate” to try again, or switch models.', '2回連続で英語で生成できませんでした。「再生成」をクリックして再試行するか、モデルを変更してください', '두 번 연속 영어로 생성되지 않았습니다. “다시 생성”을 클릭하거나 모델을 바꾸세요.', 'Die letzten beiden Generierungen waren nicht auf Englisch. Klicke auf „Neu generieren“ oder wechsle das Modell.', 'Les deux dernières générations n’étaient pas en anglais. Cliquez sur « Régénérer » ou changez de modèle.', 'Las dos últimas generaciones no fueron en inglés. Haz clic en «Regenerar» o cambia de modelo.', 'As duas últimas gerações não estavam em inglês. Clique em “Regenerar” ou troque de modelo.', 'Le ultime due generazioni non erano in inglese. Fai clic su “Rigenera” o cambia modello.', 'Два последних варианта оказались не на английском. Нажмите «Сгенерировать заново» или смените модель.', 'لم يكن آخر توليدين باللغة الإنجليزية. انقر على «إعادة الإنشاء» للمحاولة مجددًا أو بدّل النموذج.'],
+    imgBadUrl: ['图片链接无效', 'Invalid image link', '画像リンクが無効です', '이미지 링크가 잘못되었습니다', 'Ungültiger Bildlink', 'Lien d’image invalide', 'Enlace de imagen no válido', 'Link de imagem inválido', 'Link immagine non valido', 'Недействительная ссылка на изображение', 'رابط الصورة غير صالح'],
+    imgDlFail: ['图片下载失败（{status}），请重试', 'Image download failed ({status}). Please retry.', '画像のダウンロードに失敗しました（{status}）。再試行してください', '이미지 다운로드 실패({status}). 다시 시도하세요.', 'Bild-Download fehlgeschlagen ({status}). Bitte erneut versuchen.', 'Échec du téléchargement de l’image ({status}). Veuillez réessayer.', 'Error al descargar la imagen ({status}). Inténtalo de nuevo.', 'Falha ao baixar a imagem ({status}). Tente novamente.', 'Download immagine non riuscito ({status}). Riprova.', 'Не удалось скачать изображение ({status}). Попробуйте ещё раз.', 'فشل تنزيل الصورة ({status}). حاول مجددًا.'],
+    imgDlEmpty: ['图片下载为空，请重试', 'Downloaded image is empty. Please retry.', 'ダウンロードした画像が空でした。再試行してください', '다운로드한 이미지가 비어 있습니다. 다시 시도하세요.', 'Heruntergeladenes Bild ist leer. Bitte erneut versuchen.', 'L’image téléchargée est vide. Veuillez réessayer.', 'La imagen descargada está vacía. Inténtalo de nuevo.', 'A imagem baixada está vazia. Tente novamente.', 'L’immagine scaricata è vuota. Riprova.', 'Скачанное изображение пустое. Попробуйте ещё раз.', 'الصورة المنزلة فارغة. حاول مجددًا.'],
+    imgDlTimeout: ['图片下载超时（30 秒），请检查网络后重试', 'Image download timed out (30s). Check your network and retry.', '画像のダウンロードがタイムアウトしました（30秒）。ネットワークを確認して再試行してください', '이미지 다운로드 시간 초과(30초). 네트워크를 확인한 뒤 다시 시도하세요.', 'Bild-Download abgelaufen (30 s). Bitte Netzwerk prüfen und erneut versuchen.', 'Téléchargement de l’image expiré (30 s). Vérifiez le réseau puis réessayez.', 'La descarga de la imagen agotó el tiempo (30 s). Revisa la red e inténtalo de nuevo.', 'O download da imagem expirou (30 s). Verifique a rede e tente novamente.', 'Download immagine scaduto (30 s). Controlla la rete e riprova.', 'Время скачивания изображения истекло (30 с). Проверьте сеть и повторите.', 'انتهت مهلة تنزيل الصورة (30 ثانية). تحقق من الشبكة وأعد المحاولة.'],
+    imgDlFail2: ['图片下载失败，请检查网络后重试', 'Image download failed. Check your network and retry.', '画像のダウンロードに失敗しました。ネットワークを確認して再試行してください', '이미지 다운로드 실패. 네트워크를 확인한 뒤 다시 시도하세요.', 'Bild-Download fehlgeschlagen. Bitte Netzwerk prüfen und erneut versuchen.', 'Échec du téléchargement de l’image. Vérifiez le réseau puis réessayez.', 'Error al descargar la imagen. Revisa la red e inténtalo de nuevo.', 'Falha ao baixar a imagem. Verifique a rede e tente novamente.', 'Download immagine non riuscito. Controlla la rete e riprova.', 'Не удалось скачать изображение. Проверьте сеть и повторите.', 'فشل تنزيل الصورة. تحقق من الشبكة وأعد المحاولة.'],
+    imgNoData: ['没返回可用数据，请重试', 'No usable data returned. Please retry.', '使えるデータが返ってきませんでした。再試行してください', '사용 가능한 데이터가 반환되지 않았습니다. 다시 시도하세요.', 'Keine brauchbaren Daten erhalten. Bitte erneut versuchen.', 'Aucune donnée utilisable renvoyée. Veuillez réessayer.', 'No se devolvieron datos utilizables. Inténtalo de nuevo.', 'Nenhum dado utilizável retornado. Tente novamente.', 'Nessun dato utilizzabile restituito. Riprova.', 'Подходящие данные не получены. Попробуйте ещё раз.', 'لم تُرجع أي بيانات قابلة للاستخدام. حاول مجددًا.'],
+    imgNoImage: ['没返回图片，请重试', 'No image returned. Please retry.', '画像が返ってきませんでした。再試行してください', '이미지가 반환되지 않았습니다. 다시 시도하세요.', 'Kein Bild erhalten. Bitte erneut versuchen.', 'Aucune image renvoyée. Veuillez réessayer.', 'No se devolvió ninguna imagen. Inténtalo de nuevo.', 'Nenhuma imagem retornada. Tente novamente.', 'Nessuna immagine restituita. Riprova.', 'Изображение не получено. Попробуйте ещё раз.', 'لم تُرجع أي صورة. حاول مجددًا.'],
+    imgTimeout: ['生成超时，请重试', 'Generation timed out. Please retry.', '生成がタイムアウトしました。再試行してください', '생성 시간 초과. 다시 시도하세요.', 'Generierung abgelaufen. Bitte erneut versuchen.', 'Génération expirée. Veuillez réessayer.', 'La generación agotó el tiempo. Inténtalo de nuevo.', 'A geração expirou. Tente novamente.', 'Generazione scaduta. Riprova.', 'Время генерации истекло. Попробуйте ещё раз.', 'انتهت مهلة الإنشاء. حاول مجددًا.'],
+    imgNetFail: ['网络请求失败，请检查网络后重试', 'Network request failed. Check your network and retry.', 'ネットワークリクエストに失敗しました。ネットワークを確認して再試行してください', '네트워크 요청 실패. 네트워크를 확인한 뒤 다시 시도하세요.', 'Netzwerkanfrage fehlgeschlagen. Bitte Netzwerk prüfen und erneut versuchen.', 'Échec de la requête réseau. Vérifiez le réseau puis réessayez.', 'Error de red. Revisa la red e inténtalo de nuevo.', 'Falha na solicitação de rede. Verifique a rede e tente novamente.', 'Richiesta di rete non riuscita. Controlla la rete e riprova.', 'Сетевой запрос не выполнен. Проверьте сеть и повторите.', 'فشل طلب الشبكة. تحقق من الشبكة وأعد المحاولة.'],
+    imgAuth: ['Key 无效或没权限，请检查 Key', 'Invalid key or no permission. Check your key.', 'キーが無効か権限がありません。キーを確認してください', '키가 잘못되었거나 권한이 없습니다. 키를 확인하세요.', 'Key ungültig oder keine Berechtigung. Bitte Key prüfen.', 'Clé invalide ou sans autorisation. Vérifiez votre clé.', 'Clave no válida o sin permiso. Revisa tu clave.', 'Chave inválida ou sem permissão. Verifique sua chave.', 'Chiave non valida o senza autorizzazione. Controlla la chiave.', 'Недействительный ключ или нет прав. Проверьте ключ.', 'المفتاح غير صالح أو بلا إذن. تحقق من مفتاحك.'],
+    imgRateLimit: ['请求太频繁被限流，稍后再试', 'Rate limited — too many requests. Try again later.', 'リクエストが多すぎて制限されました。後でもう一度お試しください', '요청이 너무 많아 제한되었습니다. 나중에 다시 시도하세요.', 'Zu viele Anfragen — limitiert. Bitte später erneut versuchen.', 'Trop de requêtes, limite atteinte. Réessayez plus tard.', 'Demasiadas solicitudes, límite alcanzado. Inténtalo más tarde.', 'Solicitações demais, limite atingido. Tente mais tarde.', 'Troppe richieste, limite raggiunto. Riprova più tardi.', 'Слишком много запросов — ограничение. Попробуйте позже.', 'طلبات كثيرة جدًا، تم تقييدك. حاول لاحقًا.'],
+    imgServer: ['服务暂时不可用（HTTP {status}）', 'Service temporarily unavailable (HTTP {status})', 'サービスが一時的に利用できません（HTTP {status}）', '서비스를 일시적으로 사용할 수 없습니다(HTTP {status})', 'Dienst vorübergehend nicht verfügbar (HTTP {status})', 'Service temporairement indisponible (HTTP {status})', 'Servicio no disponible temporalmente (HTTP {status})', 'Serviço temporariamente indisponível (HTTP {status})', 'Servizio temporaneamente non disponibile (HTTP {status})', 'Сервис временно недоступен (HTTP {status})', 'الخدمة غير متاحة مؤقتًا (HTTP {status})'],
+    imgHttpFail: ['请求失败（HTTP {status}）', 'Request failed (HTTP {status})', 'リクエストに失敗しました（HTTP {status}）', '요청 실패(HTTP {status})', 'Anfrage fehlgeschlagen (HTTP {status})', 'Requête échouée (HTTP {status})', 'Solicitud fallida (HTTP {status})', 'Solicitação falhou (HTTP {status})', 'Richiesta non riuscita (HTTP {status})', 'Запрос не выполнен (HTTP {status})', 'فشل الطلب (HTTP {status})'],
+    workerBackendError: ['后端报错（HTTP {status}）：{msg}', 'Backend error (HTTP {status}): {msg}', 'バックエンドエラー（HTTP {status}）：{msg}', '백엔드 오류(HTTP {status}): {msg}', 'Backend-Fehler (HTTP {status}): {msg}', 'Erreur du backend (HTTP {status}) : {msg}', 'Error del backend (HTTP {status}): {msg}', 'Erro do backend (HTTP {status}): {msg}', 'Errore del backend (HTTP {status}): {msg}', 'Ошибка бэкенда (HTTP {status}): {msg}', 'خطأ في الخلفية (HTTP {status}): {msg}'],
+    workerNoData: ['后端未返回数据，请稍后再试', 'Backend returned no data. Please try again later.', 'バックエンドからデータが返ってきませんでした。後でもう一度お試しください', '백엔드에서 데이터를 반환하지 않았습니다. 나중에 다시 시도하세요.', 'Backend hat keine Daten geliefert. Bitte später erneut versuchen.', 'Le backend n’a renvoyé aucune donnée. Veuillez réessayer plus tard.', 'El backend no devolvió datos. Inténtalo de nuevo más tarde.', 'O backend não retornou dados. Tente novamente mais tarde.', 'Il backend non ha restituito dati. Riprova più tardi.', 'Бэкенд не вернул данные. Попробуйте позже.', 'لم تُرجع الخلفية أي بيانات. حاول مجددًا لاحقًا.'],
+    workerError: ['后端返回错误，请稍后再试', 'Backend returned an error. Please try again later.', 'バックエンドがエラーを返しました。後でもう一度お試しください', '백엔드에서 오류가 반환되었습니다. 나중에 다시 시도하세요.', 'Backend hat einen Fehler gemeldet. Bitte später erneut versuchen.', 'Le backend a renvoyé une erreur. Veuillez réessayer plus tard.', 'El backend devolvió un error. Inténtalo de nuevo más tarde.', 'O backend retornou um erro. Tente novamente mais tarde.', 'Il backend ha restituito un errore. Riprova più tardi.', 'Бэкенд вернул ошибку. Попробуйте позже.', 'أرجعت الخلفية خطأ. حاول مجددًا لاحقًا.'],
+    workerNoResults: ['后端未返回文案，请稍后再试', 'Backend returned no drafts. Please try again later.', 'バックエンドから文案が返ってきませんでした。後でもう一度お試しください', '백엔드에서 문구가 반환되지 않았습니다. 나중에 다시 시도하세요.', 'Backend hat keine Entwürfe geliefert. Bitte später erneut versuchen.', 'Le backend n’a renvoyé aucun brouillon. Veuillez réessayer plus tard.', 'El backend no devolvió borradores. Inténtalo de nuevo más tarde.', 'O backend não retornou rascunhos. Tente novamente mais tarde.', 'Il backend non ha restituito bozze. Riprova più tardi.', 'Бэкенд не вернул черновиков. Попробуйте позже.', 'لم تُرجع الخلفية أي مسودات. حاول مجددًا لاحقًا.'],
+    workerBackendDown: ['后端未就绪/请求失败（HTTP {status}），请稍后再试', 'Backend not ready / request failed (HTTP {status}). Please try again later.', 'バックエンドの準備ができていないか、リクエストに失敗しました（HTTP {status}）。後でもう一度お試しください', '백엔드가 준비되지 않았거나 요청에 실패했습니다(HTTP {status}). 나중에 다시 시도하세요.', 'Backend nicht bereit / Anfrage fehlgeschlagen (HTTP {status}). Bitte später erneut versuchen.', 'Backend non prêt / requête échouée (HTTP {status}). Veuillez réessayer plus tard.', 'Backend no listo / solicitud fallida (HTTP {status}). Inténtalo de nuevo más tarde.', 'Backend não pronto / solicitação falhou (HTTP {status}). Tente novamente mais tarde.', 'Backend non pronto / richiesta non riuscita (HTTP {status}). Riprova più tardi.', 'Бэкенд не готов / запрос не выполнен (HTTP {status}). Попробуйте позже.', 'الخلفية غير جاهزة / فشل الطلب (HTTP {status}). حاول مجددًا لاحقًا.'],
+    workerTopicsNoGlm: ['今日选题暂不支持 Worker，请在设置页填智谱 GLM Key（免费）或切换提供商', 'Today’s topics don’t support Worker yet. Add a Zhipu GLM key in Settings (free) or switch providers.', '今日のテーマは Worker にまだ対応していません。設定で智譜 GLM キーを入力するか（無料）、提供商を切り替えてください', '오늘의 주제는 아직 Worker를 지원하지 않습니다. 설정에서 Zhipu GLM 키를 입력하거나(무료) 제공업체를 바꾸세요.', 'Themen heute unterstützen Worker noch nicht. Bitte GLM-Key in den Einstellungen eintragen (kostenlos) oder Anbieter wechseln.', 'Les sujets du jour ne prennent pas encore en charge Worker. Ajoutez une clé GLM Zhipu dans les réglages (gratuite) ou changez de fournisseur.', 'Los temas de hoy aún no admiten Worker. Añade una clave GLM de Zhipu en Ajustes (gratis) o cambia de proveedor.', 'Os temas de hoje ainda não suportam Worker. Adicione uma chave GLM Zhipu nas Configurações (grátis) ou troque de provedor.', 'I temi di oggi non supportano ancora Worker. Aggiungi una chiave GLM Zhipu nelle Impostazioni (gratuita) o cambia provider.', 'Темы на сегодня пока не поддерживают Worker. Добавьте ключ GLM Zhipu в настройках (бесплатно) или смените провайдера.', 'مواضيع اليوم لا تدعم Worker بعد. أضف مفتاح Zhipu GLM في الإعدادات (مجاني) أو بدّل المزود.'],
+  };
+
+  // Key 领取提示（keyMissing 模板里的 {hint}）：按提供商取对应语言的短提示。
+  const KEYHINT = {
+    gemini: ['Google AI Studio 免费领取', 'free from Google AI Studio', 'Google AI Studioで無料取得', 'Google AI Studio에서 무료 발급', 'kostenlos bei Google AI Studio', 'gratuit sur Google AI Studio', 'gratis en Google AI Studio', 'grátis no Google AI Studio', 'gratuita su Google AI Studio', 'бесплатно в Google AI Studio', 'مجانية من Google AI Studio'],
+    claude: ['console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com', 'console.anthropic.com'],
+    glm: ['open.bigmodel.cn 免费领取', 'free at open.bigmodel.cn', 'open.bigmodel.cnで無料取得', 'open.bigmodel.cn에서 무료 발급', 'kostenlos bei open.bigmodel.cn', 'gratuit sur open.bigmodel.cn', 'gratis en open.bigmodel.cn', 'grátis em open.bigmodel.cn', 'gratuita su open.bigmodel.cn', 'бесплатно на open.bigmodel.cn', 'مجانية من open.bigmodel.cn'],
+    silicon: ['cloud.siliconflow.cn 免费领取', 'free at cloud.siliconflow.cn', 'cloud.siliconflow.cnで無料取得', 'cloud.siliconflow.cn에서 무료 발급', 'kostenlos bei cloud.siliconflow.cn', 'gratuit sur cloud.siliconflow.cn', 'gratis en cloud.siliconflow.cn', 'grátis em cloud.siliconflow.cn', 'gratuita su cloud.siliconflow.cn', 'бесплатно на cloud.siliconflow.cn', 'مجانية من cloud.siliconflow.cn'],
+    openai: ['platform.openai.com 付费 Key', 'paid key at platform.openai.com', 'platform.openai.com の有料キー', 'platform.openai.com 유료 키', 'kostenpflichtiger Key bei platform.openai.com', 'clé payante sur platform.openai.com', 'clave de pago en platform.openai.com', 'chave paga em platform.openai.com', 'chiave a pagamento su platform.openai.com', 'платный ключ на platform.openai.com', 'مفتاح مدفوع من platform.openai.com'],
+    deepseek: ['platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com', 'platform.deepseek.com'],
+    qwen: ['阿里云百炼 bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'アリババクラウド百錬 bailian.console.aliyun.com', '알리바바 클라우드 Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com', 'Alibaba Cloud Bailian, bailian.console.aliyun.com'],
+    kimi: ['platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn', 'platform.moonshot.cn'],
+    doubao: ['火山方舟 console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', '火山方舟 console.volcengine.com/ark', '화산 방주 console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark', 'Volcano Ark, console.volcengine.com/ark'],
+    grok: ['console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai', 'console.x.ai'],
+    custom: ['接口方提供的 Key；本机桥接不需要 Key 时可留空', 'key from your provider; leave empty for local bridges without a key', '接口側のキー。本機ブリッジでキーが不要な場合は空欄可', '제공업체의 키. 키가 필요 없는 로컬 브릿지는 비워 두세요', 'Key des Anbieters; bei lokalen Bridges ohne Key leer lassen', 'clé du fournisseur ; laissez vide pour les ponts locaux sans clé', 'clave del proveedor; déjala vacía para puentes locales sin clave', 'chave do provedor; deixe vazio para pontes locais sem chave', 'chiave del provider; lascia vuoto per i bridge locali senza chiave', 'ключ провайдера; для локальных мостов без ключа оставьте пустым', 'مفتاح المزود؛ اتركه فارغًا للجسور المحلية بدون مفتاح'],
+  };
+
+  // 取报错文案：settings.uiLanguage 决定语言，缺省中文；{name} 占位按 params 替换。
+  function err(settings, key, params) {
+    const lang = (settings && LANG_CODES.includes(settings.uiLanguage)) ? settings.uiLanguage : 'zh';
+    const arr = ERR[key];
+    let s = arr ? (arr[LANG_CODES.indexOf(lang)] || arr[0] || '') : '';
+    if (!s) s = key;
+    if (params) Object.keys(params).forEach((k) => { s = s.split('{' + k + '}').join(String(params[k])); });
+    return s;
+  }
+
+  // 取 Key 领取提示：按提供商 id + 界面语言。
+  function keyHintFor(id, settings) {
+    const lang = (settings && LANG_CODES.includes(settings.uiLanguage)) ? settings.uiLanguage : 'zh';
+    const arr = KEYHINT[id];
+    if (!arr) return '';
+    return arr[LANG_CODES.indexOf(lang)] || arr[0] || '';
+  }
 
 
 // 按条数分配角度：默认按顺序取前 N 个（3 条就是共鸣、提问、补充观点）。
@@ -332,7 +408,7 @@ function fetchWithTimeout(url, options, ms) {
 
 // Gemini 直连（Google AI Studio 免费 Key）
 async function callGemini(task, payload, settings, count) {
-  if (!settings.geminiKey) return { ok: false, error: '请先在设置里填 Gemini API Key（Google AI Studio 免费领取）' };
+  if (!settings.geminiKey) return { ok: false, error: err(settings, 'keyMissing', { label: 'Gemini', hint: keyHintFor('gemini', settings) }) };
   const { sys, user, styles, angles } = buildPrompts(task, payload, settings, count);
   let model = (settings.geminiModel || 'gemini-3.8-flash').trim();
   // 旧版默认模型 gemini-2.5-flash 已下线（新用户不可用），已存的旧值自动改用新模型
@@ -348,18 +424,18 @@ async function callGemini(task, payload, settings, count) {
     }),
   }, 60000);
   const data = await res.json().catch(() => null);
-  if (data && data.error) return { ok: false, error: `Gemini 报错：${data.error.message || '未知错误'}` };
-  if (!res.ok || !data) return { ok: false, error: 'Gemini 请求失败，请检查 Key 与网络，稍后再试' };
+  if (data && data.error) return { ok: false, error: err(settings, 'providerError', { label: 'Gemini', msg: data.error.message || '未知错误' }) };
+  if (!res.ok || !data) return { ok: false, error: err(settings, 'reqFail', { label: 'Gemini' }) };
   const text = (data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts))
     ? data.candidates[0].content.parts.map((p) => p.text || '').join('') : '';
   const drafts = parseDrafts(text, count);
-  if (!drafts.length) return { ok: false, error: 'Gemini 未返回可用文案，请稍后再试' };
+  if (!drafts.length) return { ok: false, error: err(settings, 'noDrafts', { label: 'Gemini' }) };
   return { ok: true, results: drafts, model, styles, angles };
 }
 
 // Claude 直连（Anthropic）
 async function callClaude(task, payload, settings, count) {
-  if (!settings.claudeKey) return { ok: false, error: '请先在设置里填 Claude API Key（console.anthropic.com）' };
+  if (!settings.claudeKey) return { ok: false, error: err(settings, 'keyMissing', { label: 'Claude', hint: keyHintFor('claude', settings) }) };
   const { sys, user, styles, angles } = buildPrompts(task, payload, settings, count);
   const model = (settings.claudeModel || 'claude-haiku-4-5').trim();
   const res = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
@@ -378,11 +454,11 @@ async function callClaude(task, payload, settings, count) {
     }),
   }, 60000);
   const data = await res.json().catch(() => null);
-  if (data && data.error) return { ok: false, error: `Claude 报错：${data.error.message || '未知错误'}` };
-  if (!res.ok || !data) return { ok: false, error: 'Claude 请求失败，请检查 Key 与网络，稍后再试' };
+  if (data && data.error) return { ok: false, error: err(settings, 'providerError', { label: 'Claude', msg: data.error.message || '未知错误' }) };
+  if (!res.ok || !data) return { ok: false, error: err(settings, 'reqFail', { label: 'Claude' }) };
   const text = Array.isArray(data.content) ? data.content.map((c) => c.text || '').join('') : '';
   const drafts = parseDrafts(text, count);
-  if (!drafts.length) return { ok: false, error: 'Claude 未返回可用文案，请稍后再试' };
+  if (!drafts.length) return { ok: false, error: err(settings, 'noDrafts', { label: 'Claude' }) };
   return { ok: true, results: drafts, model, styles, angles };
 }
 
@@ -391,7 +467,7 @@ async function callClaude(task, payload, settings, count) {
 // fullUrl：自定义接口用的完整端点地址（有它就直接用，不再拼 /chat/completions）；
 // allowEmptyKey：本机桥接等不需要 Key 的接口，Key 为空时不发 Authorization 头、也不报错。
 async function callOpenAICompatible(task, payload, settings, count, config) {
-  if (!config.apiKey && !config.allowEmptyKey) return { ok: false, error: `请先在设置里填 ${config.label} API Key（${config.keyHint}）` };
+  if (!config.apiKey && !config.allowEmptyKey) return { ok: false, error: err(settings, 'keyMissing', { label: config.label, hint: keyHintFor(config.id, settings) }) };
   const { sys, user, styles, angles } = buildPrompts(task, payload, settings, count);
   const model = (config.model || '').trim();
   const url = config.fullUrl ? config.fullUrl : `${config.baseUrl.replace(/\/$/, '')}/chat/completions`;
@@ -413,12 +489,12 @@ async function callOpenAICompatible(task, payload, settings, count, config) {
   const data = await res.json().catch(() => null);
   if (data && data.error) {
     const msg = typeof data.error === 'string' ? data.error : (data.error.message || '未知错误');
-    return { ok: false, error: `${config.label} 报错：${msg}` };
+    return { ok: false, error: err(settings, 'providerError', { label: config.label, msg }) };
   }
-  if (!res.ok || !data) return { ok: false, error: `${config.label} 请求失败，请检查 Key 与网络，稍后再试` };
+  if (!res.ok || !data) return { ok: false, error: err(settings, 'reqFail', { label: config.label }) };
   const text = (data.choices && data.choices[0] && data.choices[0].message) ? String(data.choices[0].message.content || '') : '';
   const drafts = parseDrafts(text, count);
-  if (!drafts.length) return { ok: false, error: `${config.label} 未返回可用文案，请稍后再试` };
+  if (!drafts.length) return { ok: false, error: err(settings, 'noDrafts', { label: config.label }) };
   return { ok: true, results: drafts, model, styles, angles };
 }
 
@@ -428,8 +504,8 @@ async function callGlm(task, payload, settings, count) {
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     apiKey: (settings.glmKey || '').trim(),
     model: settings.glmModel || 'glm-4-flash',
+    id: 'glm',
     label: '智谱 GLM',
-    keyHint: 'open.bigmodel.cn 免费领取',
   });
 }
 
@@ -439,8 +515,8 @@ async function callSiliconFlow(task, payload, settings, count) {
     baseUrl: 'https://api.siliconflow.cn/v1',
     apiKey: (settings.siliconKey || '').trim(),
     model: settings.siliconModel || 'Qwen/Qwen3-8B',
+    id: 'silicon',
     label: '硅基流动',
-    keyHint: 'cloud.siliconflow.cn 免费领取',
   });
 }
 
@@ -451,8 +527,8 @@ async function callOpenAI(task, payload, settings, count) {
     baseUrl: 'https://api.openai.com/v1',
     apiKey: (settings.openaiKey || '').trim(),
     model: settings.openaiModel || 'gpt-6.2-astra',
+    id: 'openai',
     label: 'OpenAI',
-    keyHint: 'platform.openai.com 付费 Key',
   });
 }
 
@@ -463,8 +539,8 @@ async function callDeepSeek(task, payload, settings, count) {
     baseUrl: 'https://api.deepseek.com/v1',
     apiKey: (settings.deepseekKey || '').trim(),
     model: settings.deepseekModel || 'deepseek-chat',
+    id: 'deepseek',
     label: 'DeepSeek',
-    keyHint: 'platform.deepseek.com',
   });
 }
 
@@ -475,8 +551,8 @@ async function callQwen(task, payload, settings, count) {
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: (settings.qwenKey || '').trim(),
     model: settings.qwenModel || 'qwen-plus',
+    id: 'qwen',
     label: '通义千问',
-    keyHint: '阿里云百炼 bailian.console.aliyun.com',
   });
 }
 
@@ -488,8 +564,8 @@ async function callKimi(task, payload, settings, count) {
     baseUrl: 'https://api.moonshot.cn/v1',
     apiKey: (settings.kimiKey || '').trim(),
     model: settings.kimiModel || 'kimi-k3.1-pro',
+    id: 'kimi',
     label: 'Kimi',
-    keyHint: 'platform.moonshot.cn',
   });
 }
 
@@ -498,13 +574,13 @@ async function callKimi(task, payload, settings, count) {
 // 留空会在这里直接提示，不发请求。当前主推 Seed 系列，旗舰为 Doubao-Seed-2.0-Pro。
 async function callDoubao(task, payload, settings, count) {
   const model = (settings.doubaoModel || '').trim();
-  if (!model) return { ok: false, error: '请先在设置页填豆包的推理接入点 ID（方舟控制台创建，ep- 开头）或模型 ID，如 doubao-seed-1-6-251015' };
+  if (!model) return { ok: false, error: err(settings, 'doubaoNoModel') };
   return callOpenAICompatible(task, payload, settings, count, {
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     apiKey: (settings.doubaoKey || '').trim(),
     model,
+    id: 'doubao',
     label: '豆包',
-    keyHint: '火山方舟 console.volcengine.com/ark',
   });
 }
 
@@ -515,8 +591,8 @@ async function callGrok(task, payload, settings, count) {
     baseUrl: 'https://api.x.ai/v1',
     apiKey: (settings.grokKey || '').trim(),
     model: settings.grokModel || 'grok-4.7',
+    id: 'grok',
     label: 'Grok',
-    keyHint: 'console.x.ai',
   });
 }
 
@@ -529,15 +605,15 @@ async function callGrok(task, payload, settings, count) {
 // 接口方给的模型 ID 一字不差，否则接口会报模型不存在。
 async function callCustom(task, payload, settings, count) {
   const url = (settings.customUrl || '').trim();
-  if (!url) return { ok: false, error: '请先在设置页填自定义接口地址（完整的 chat completions 端点，如 https://xxx/v1/chat/completions）' };
+  if (!url) return { ok: false, error: err(settings, 'customNoUrl') };
   const model = (settings.customModel || '').trim();
-  if (!model) return { ok: false, error: '请先在设置页填自定义接口的模型名称（必须和接口方给的模型 ID 一字不差）' };
+  if (!model) return { ok: false, error: err(settings, 'customNoModel') };
   return callOpenAICompatible(task, payload, settings, count, {
     fullUrl: url,
     apiKey: (settings.customKey || '').trim(),
     model,
+    id: 'custom',
     label: '自定义接口',
-    keyHint: '接口方提供的 Key；本机桥接不需要 Key 时可留空',
     allowEmptyKey: true,
   });
 }
@@ -546,7 +622,7 @@ async function callCustom(task, payload, settings, count) {
 // messages 的 user 部分用 OpenAI 兼容的 image_url 格式。
 async function callGlmVision(task, payload, settings, count) {
   const glmKey = (settings.glmKey || '').trim();
-  if (!glmKey) return { ok: false, error: '纯图回复需要填 GLM Key（设置页 → 智谱 GLM，免费领取）' };
+  if (!glmKey) return { ok: false, error: err(settings, 'visionNoKey') };
   const { sys, user, styles, angles } = buildPrompts(task, payload, settings, count);
   const images = (payload.tweet && Array.isArray(payload.tweet.images) ? payload.tweet.images : []).filter(Boolean).slice(0, 2);
   const userContent = [{ type: 'text', text: user }];
@@ -570,12 +646,12 @@ async function callGlmVision(task, payload, settings, count) {
   const data = await res.json().catch(() => null);
   if (data && data.error) {
     const msg = typeof data.error === 'string' ? data.error : (data.error.message || '未知错误');
-    return { ok: false, error: `智谱 GLM 报错：${msg}` };
+    return { ok: false, error: err(settings, 'providerError', { label: '智谱 GLM', msg }) };
   }
-  if (!res.ok || !data) return { ok: false, error: '智谱 GLM 请求失败，请检查 Key 与网络，稍后再试' };
+  if (!res.ok || !data) return { ok: false, error: err(settings, 'reqFail', { label: '智谱 GLM' }) };
   const text = (data.choices && data.choices[0] && data.choices[0].message) ? String(data.choices[0].message.content || '') : '';
   const drafts = parseDrafts(text, count);
-  if (!drafts.length) return { ok: false, error: '智谱 GLM 未返回可用文案，请稍后再试' };
+  if (!drafts.length) return { ok: false, error: err(settings, 'noDrafts', { label: '智谱 GLM' }) };
   return { ok: true, results: drafts, model: 'glm-4v-flash', styles, angles, vision: true };
 }
 
@@ -617,17 +693,17 @@ function queueImageJob(job) {
 }
 
 // 把一次生图 HTTP 失败翻译成中文原因（status 为 HTTP 状态码，data 为解析后的响应体）
-function imageHttpReason(status, data) {
+function imageHttpReason(status, data, settings) {
   const msg = data && data.error ? (typeof data.error === 'string' ? data.error : (data.error.message || '')) : '';
   const tail = msg ? `（${msg}）` : '';
-  if (status === 401 || status === 403) return 'Key 无效或没权限，请检查 Key' + tail;
-  if (status === 429) return '请求太频繁被限流，稍后再试' + tail;
-  if (status >= 500) return `服务暂时不可用（HTTP ${status}）` + tail;
-  return `请求失败（HTTP ${status}）` + tail;
+  if (status === 401 || status === 403) return err(settings, 'imgAuth') + tail;
+  if (status === 429) return err(settings, 'imgRateLimit') + tail;
+  if (status >= 500) return err(settings, 'imgServer', { status }) + tail;
+  return err(settings, 'imgHttpFail', { status }) + tail;
 }
 
 // 单次调用智谱 CogView-3-Flash：{ ok, url } 或 { ok: false, reason }
-async function callCogViewOnce(imagePrompt, glmKey) {
+async function callCogViewOnce(imagePrompt, glmKey, settings) {
   try {
     const res = await fetchWithTimeout('https://open.bigmodel.cn/api/paas/v4/images/generations', {
       method: 'POST',
@@ -638,21 +714,21 @@ async function callCogViewOnce(imagePrompt, glmKey) {
       body: JSON.stringify({ model: 'cogview-3-flash', prompt: imagePrompt, size: '1024x1024', watermark: false }),
     }, 120000);
     const data = await res.json().catch(() => null);
-    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data) };
-    if (!data) return { ok: false, reason: '没返回可用数据，请重试' };
+    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data, settings) };
+    if (!data) return { ok: false, reason: err(settings, 'imgNoData') };
     const url = Array.isArray(data.data) && data.data[0] ? data.data[0].url : '';
-    if (!url) return { ok: false, reason: '没返回图片，请重试' };
+    if (!url) return { ok: false, reason: err(settings, 'imgNoImage') };
     return { ok: true, url };
-  } catch (err) {
-    if (err && err.name === 'AbortError') return { ok: false, reason: '生成超时，请重试' };
-    return { ok: false, reason: '网络请求失败，请检查网络后重试' };
+  } catch (e) {
+    if (e && e.name === 'AbortError') return { ok: false, reason: err(settings, 'imgTimeout') };
+    return { ok: false, reason: err(settings, 'imgNetFail') };
   }
 }
 
 // 单次调用硅基流动 Kolors（备用通道；响应是 { images: [{ url }] }，
 // 也兼容 OpenAI 风格的 { data: [{ url }] }）。
 // 字段依据：SiliconFlow 图片接口文档 /v1/images/generations：model / prompt / image_size。
-async function callKolorsOnce(imagePrompt, siliconKey) {
+async function callKolorsOnce(imagePrompt, siliconKey, settings) {
   try {
     const res = await fetchWithTimeout('https://api.siliconflow.cn/v1/images/generations', {
       method: 'POST',
@@ -663,15 +739,15 @@ async function callKolorsOnce(imagePrompt, siliconKey) {
       body: JSON.stringify({ model: 'Kwai-Kolors/Kolors', prompt: imagePrompt, image_size: '1024x1024' }),
     }, 120000);
     const data = await res.json().catch(() => null);
-    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data) };
-    if (!data) return { ok: false, reason: '没返回可用数据，请重试' };
+    if (!res.ok) return { ok: false, reason: imageHttpReason(res.status, data, settings) };
+    if (!data) return { ok: false, reason: err(settings, 'imgNoData') };
     const url = (Array.isArray(data.images) && data.images[0] && data.images[0].url)
       || (Array.isArray(data.data) && data.data[0] ? data.data[0].url : '');
-    if (!url) return { ok: false, reason: '没返回图片，请重试' };
+    if (!url) return { ok: false, reason: err(settings, 'imgNoImage') };
     return { ok: true, url };
-  } catch (err) {
-    if (err && err.name === 'AbortError') return { ok: false, reason: '生成超时，请重试' };
-    return { ok: false, reason: '网络请求失败，请检查网络后重试' };
+  } catch (e) {
+    if (e && e.name === 'AbortError') return { ok: false, reason: err(settings, 'imgTimeout') };
+    return { ok: false, reason: err(settings, 'imgNetFail') };
   }
 }
 
@@ -689,29 +765,29 @@ async function tryImageChannel(channelFn) {
 
 async function callGlmImage(imagePrompt, settings) {
   const glmKey = (settings.glmKey || '').trim();
-  if (!glmKey) return { ok: false, error: '生成配图需要填 GLM Key（设置页 → 智谱 GLM，免费领取；配图走免费的 CogView-3-Flash 模型）' };
+  if (!glmKey) return { ok: false, error: err(settings, 'imageNoKey') };
   const failures = [];
   let result;
   try {
     result = await queueImageJob(async () => {
-      const main = await tryImageChannel(() => callCogViewOnce(imagePrompt, glmKey));
+      const main = await tryImageChannel(() => callCogViewOnce(imagePrompt, glmKey, settings));
       if (main.ok) return main;
-      failures.push(`智谱 CogView：${main.reason}`);
+      failures.push(err(settings, 'imageChanCogview', { reason: main.reason }));
       const siliconKey = (settings.siliconKey || '').trim();
       if (!siliconKey) {
-        failures.push('备用通道未启用（设置页 → 硅基流动，填 API Key 后可用）');
+        failures.push(err(settings, 'imageBackupOff'));
         return { ok: false };
       }
-      const backup = await tryImageChannel(() => callKolorsOnce(imagePrompt, siliconKey));
+      const backup = await tryImageChannel(() => callKolorsOnce(imagePrompt, siliconKey, settings));
       if (backup.ok) return backup;
-      failures.push(`硅基流动 Kolors：${backup.reason}`);
+      failures.push(err(settings, 'imageChanKolors', { reason: backup.reason }));
       return { ok: false };
     });
-  } catch (err) {
-    return { ok: false, error: '配图生成失败（内部错误，请重试）。可以找 Muse 在聊天里生成图片。' };
+  } catch (e) {
+    return { ok: false, error: err(settings, 'imageInternal') };
   }
   if (result && result.ok) return { ok: true, url: result.url, imagePrompt };
-  return { ok: false, error: `配图生成失败（${failures.join('；')}）。可以找 Muse 在聊天里生成图片。` };
+  return { ok: false, error: err(settings, 'imageFailed', { failures: failures.join('；') }) };
 }
 
 // 按提供商分发；网络不通、超时、后端未上线时统一给友好提示
@@ -739,9 +815,9 @@ async function callAi(task, payload, settings, countOverride) {
     if (settings.provider === 'grok') return await callGrok(task, payload, settings, count);
     if (settings.provider === 'custom') return await callCustom(task, payload, settings, count);
     return await callGlm(task, payload, settings, count); // 默认智谱 GLM
-  } catch (err) {
-    if (err && err.name === 'AbortError') return { ok: false, error: '请求超时（60 秒），请检查网络后重试' };
-    return { ok: false, error: '后端未就绪/请求失败，请稍后再试' };
+  } catch (e) {
+    if (e && e.name === 'AbortError') return { ok: false, error: err(settings, 'timeout') };
+    return { ok: false, error: err(settings, 'backendDown') };
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -766,7 +842,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (kept.length) {
           result.results = kept;
         } else {
-          sendResponse({ ok: false, error: '连续两次生成的都不是英文，请点“重新生成”再试一次，或换个模型' });
+          sendResponse({ ok: false, error: err(settings, 'notEnglish') });
           return;
         }
       }
@@ -795,20 +871,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // 取配图文件：{ type: 'xAssistantFetchImage', url }（v1.7.3：复制图片按钮用；后台有 host 权限，不受 CORS 限制，只取图不发帖）
   if (message && message.type === 'xAssistantFetchImage') {
     (async () => {
+      const settings = await getSettings();
       const url = String((message.url || '')).trim();
       if (!url || !/^https?:\/\//i.test(url)) {
-        sendResponse({ ok: false, error: '图片链接无效' });
+        sendResponse({ ok: false, error: err(settings, 'imgBadUrl') });
         return;
       }
       try {
         const res = await fetchWithTimeout(url, {}, 30000);
         if (!res.ok) {
-          sendResponse({ ok: false, error: '图片下载失败（' + res.status + '），请重试' });
+          sendResponse({ ok: false, error: err(settings, 'imgDlFail', { status: res.status }) });
           return;
         }
         const blob = await res.blob();
         if (!blob || !blob.size) {
-          sendResponse({ ok: false, error: '图片下载为空，请重试' });
+          sendResponse({ ok: false, error: err(settings, 'imgDlEmpty') });
           return;
         }
         const buf = await blob.arrayBuffer();
@@ -819,8 +896,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
         }
         sendResponse({ ok: true, dataUrl: 'data:' + (blob.type || 'image/png') + ';base64,' + btoa(bin), mime: blob.type || 'image/png' });
-      } catch (err) {
-        sendResponse({ ok: false, error: (err && err.name === 'AbortError') ? '图片下载超时（30 秒），请检查网络后重试' : '图片下载失败，请检查网络后重试' });
+      } catch (e) {
+        sendResponse({ ok: false, error: err(settings, (e && e.name === 'AbortError') ? 'imgDlTimeout' : 'imgDlFail2') });
       }
     })();
     return true; // 异步回包

@@ -21,155 +21,155 @@
 </style>
 </head>
 <body>
-<h1>X推文半自动运营插件 · 设置</h1>
-<p class="note">插件只生成文案，不自动发帖、不点赞、不关注。复制文案后请自己到 X 里手动发送。</p>
+<h1 data-i18n="h1">X推文半自动运营插件 · 设置</h1>
+<p class="note" data-i18n="note">插件只生成文案，不自动发帖、不点赞、不关注。复制文案后请自己到 X 里手动发送。</p>
 
-<label for="provider">AI 提供商</label>
+<label for="provider" data-i18n="providerLabel">AI 提供商</label>
 <select id="provider">
-  <option value="glm">智谱 GLM（默认，国内免费，GLM-4-Flash 永久免费）</option>
-  <option value="siliconflow">硅基流动（国内免费模型，Qwen3-8B 等）</option>
-  <option value="gemini">Gemini（Google AI Studio 免费 Key 直连）</option>
-  <option value="claude">Claude（Anthropic Key 直连）</option>
-  <option value="openai">OpenAI（GPT，platform.openai.com）</option>
-  <option value="deepseek">DeepSeek（便宜，platform.deepseek.com）</option>
-  <option value="qwen">通义千问 Qwen（阿里云百炼）</option>
-  <option value="kimi">Kimi / Moonshot（platform.moonshot.cn）</option>
-  <option value="doubao">豆包（火山方舟，需填接入点 ID）</option>
-  <option value="grok">Grok / xAI（console.x.ai）</option>
-  <option value="custom">自定义（任意 OpenAI 兼容接口，如 WorkBuddy 本机桥接）</option>
+  <option value="glm" data-i18n="optProviderGlm">智谱 GLM（默认，国内免费，GLM-4-Flash 永久免费）</option>
+  <option value="siliconflow" data-i18n="optProviderSilicon">硅基流动（国内免费模型，Qwen3-8B 等）</option>
+  <option value="gemini" data-i18n="optProviderGemini">Gemini（Google AI Studio 免费 Key 直连）</option>
+  <option value="claude" data-i18n="optProviderClaude">Claude（Anthropic Key 直连）</option>
+  <option value="openai" data-i18n="optProviderOpenai">OpenAI（GPT，platform.openai.com）</option>
+  <option value="deepseek" data-i18n="optProviderDeepseek">DeepSeek（便宜，platform.deepseek.com）</option>
+  <option value="qwen" data-i18n="optProviderQwen">通义千问 Qwen（阿里云百炼）</option>
+  <option value="kimi" data-i18n="optProviderKimi">Kimi / Moonshot（platform.moonshot.cn）</option>
+  <option value="doubao" data-i18n="optProviderDoubao">豆包（火山方舟，需填接入点 ID）</option>
+  <option value="grok" data-i18n="optProviderGrok">Grok / xAI（console.x.ai）</option>
+  <option value="custom" data-i18n="optProviderCustom">自定义（任意 OpenAI 兼容接口，如 WorkBuddy 本机桥接）</option>
 </select>
-<div class="hint">国内用户推荐智谱 GLM 或硅基流动，不用代理、国内直接访问。API Key 只保存在你自己的浏览器里，不会上传到任何服务器。</div>
+<div class="hint" data-i18n-html="providerHint">国内用户推荐智谱 GLM 或硅基流动，不用代理、国内直接访问。API Key 只保存在你自己的浏览器里，不会上传到任何服务器。</div>
 
 <div class="section" id="section-glm">
   <h2>智谱 GLM</h2>
-  <label for="glmKey">智谱 API Key</label>
+  <label for="glmKey" data-i18n="glmKeyLabel">智谱 API Key</label>
   <input type="password" id="glmKey">
-  <div class="hint">免费领取：<a href="https://open.bigmodel.cn/" target="_blank" rel="noopener">智谱开放平台 open.bigmodel.cn</a>，注册登录后在控制台创建 API Key。GLM-4-Flash 永久免费，每天 100 万 token。</div>
-  <label for="glmModel">模型</label>
+  <div class="hint" data-i18n-html="glmKeyHint">免费领取：<a href="https://open.bigmodel.cn/" target="_blank" rel="noopener">智谱开放平台 open.bigmodel.cn</a>，注册登录后在控制台创建 API Key。GLM-4-Flash 永久免费，每天 100 万 token。</div>
+  <label for="glmModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="glmModel">
-  <div class="hint">默认 glm-4-flash（免费）。想用更新的免费版可改成 glm-4.7-flash。</div>
-  <div class="hint">热门文案的“生成配图”也用这个 Key，走免费的 CogView-3-Flash 图片模型，不额外收费。</div>
+  <div class="hint" data-i18n-html="glmModelHint">默认 glm-4-flash（免费）。想用更新的免费版可改成 glm-4.7-flash。</div>
+  <div class="hint" data-i18n-html="glmImgHint">热门文案的“生成配图”也用这个 Key，走免费的 CogView-3-Flash 图片模型，不额外收费。</div>
 </div>
 
 <div class="section" id="section-siliconflow">
   <h2>硅基流动</h2>
-  <label for="siliconKey">硅基流动 API Key</label>
+  <label for="siliconKey" data-i18n="siliconKeyLabel">硅基流动 API Key</label>
   <input type="password" id="siliconKey">
-  <div class="hint">免费领取：<a href="https://cloud.siliconflow.cn/me/account/ak" target="_blank" rel="noopener">硅基流动 API Key 管理</a>，注册登录后创建 Key。新用户送 2000 万 token，Qwen3-8B 等模型永久免费。</div>
-  <label for="siliconModel">模型</label>
+  <div class="hint" data-i18n-html="siliconKeyHint">免费领取：<a href="https://cloud.siliconflow.cn/me/account/ak" target="_blank" rel="noopener">硅基流动 API Key 管理</a>，注册登录后创建 Key。新用户送 2000 万 token，Qwen3-8B 等模型永久免费。</div>
+  <label for="siliconModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="siliconModel">
-  <div class="hint">默认 Qwen/Qwen3-8B（免费）。其他免费模型如 deepseek-ai/DeepSeek-R1-Distill-Qwen-7B、THUDM/GLM-4-9B-0414，免费列表以官网价格页为准。</div>
+  <div class="hint" data-i18n-html="siliconModelHint">默认 Qwen/Qwen3-8B（免费）。其他免费模型如 deepseek-ai/DeepSeek-R1-Distill-Qwen-7B、THUDM/GLM-4-9B-0414，免费列表以官网价格页为准。</div>
 </div>
 
 <div class="section" id="section-gemini">
   <h2>Gemini</h2>
-  <label for="geminiKey">Gemini API Key</label>
+  <label for="geminiKey" data-i18n="geminiKeyLabel">Gemini API Key</label>
   <input type="password" id="geminiKey">
-  <div class="hint">免费领取：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，用你的 Google 账号登录后点“Create API key”。免费档每天 250 次。</div>
-  <label for="geminiModel">模型</label>
+  <div class="hint" data-i18n-html="geminiKeyHint">免费领取：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，用你的 Google 账号登录后点“Create API key”。免费档每天 250 次。</div>
+  <label for="geminiModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="geminiModel">
-  <div class="hint">默认 gemini-3.8-flash（免费、快速）。</div>
+  <div class="hint" data-i18n-html="geminiModelHint">默认 gemini-3.8-flash（免费、快速）。</div>
 </div>
 
 <div class="section" id="section-claude">
   <h2>Claude</h2>
-  <label for="claudeKey">Claude API Key</label>
+  <label for="claudeKey" data-i18n="claudeKeyLabel">Claude API Key</label>
   <input type="password" id="claudeKey">
-  <div class="hint">在 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console</a> 创建。注意：Claude API 是按量付费的，新账号一般有 $5 免费额度，用完需充值。</div>
-  <label for="claudeModel">模型</label>
+  <div class="hint" data-i18n-html="claudeKeyHint">在 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console</a> 创建。注意：Claude API 是按量付费的，新账号一般有 $5 免费额度，用完需充值。</div>
+  <label for="claudeModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="claudeModel">
-  <div class="hint">默认 claude-haiku-4-5（便宜快速）；想质量更好可改成 claude-sonnet-4-5。</div>
+  <div class="hint" data-i18n-html="claudeModelHint">默认 claude-haiku-4-5（便宜快速）；想质量更好可改成 claude-sonnet-4-5。</div>
 </div>
 
 <div class="section" id="section-openai">
   <h2>OpenAI</h2>
-  <label for="openaiKey">OpenAI API Key</label>
+  <label for="openaiKey" data-i18n="openaiKeyLabel">OpenAI API Key</label>
   <input type="password" id="openaiKey">
-  <div class="hint">在 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI Platform</a> 创建。按量付费。</div>
-  <label for="openaiModel">模型</label>
+  <div class="hint" data-i18n-html="openaiKeyHint">在 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI Platform</a> 创建。按量付费。</div>
+  <label for="openaiModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="openaiModel">
-  <div class="hint">默认 gpt-6.2-astra（旗舰）。</div>
+  <div class="hint" data-i18n-html="openaiModelHint">默认 gpt-6.2-astra（旗舰）。</div>
 </div>
 
 <div class="section" id="section-deepseek">
   <h2>DeepSeek</h2>
-  <label for="deepseekKey">DeepSeek API Key</label>
+  <label for="deepseekKey" data-i18n="deepseekKeyLabel">DeepSeek API Key</label>
   <input type="password" id="deepseekKey">
-  <div class="hint">在 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">DeepSeek 开放平台</a> 创建。价格便宜。</div>
-  <label for="deepseekModel">模型</label>
+  <div class="hint" data-i18n-html="deepseekKeyHint">在 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">DeepSeek 开放平台</a> 创建。价格便宜。</div>
+  <label for="deepseekModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="deepseekModel">
-  <div class="hint">默认 deepseek-chat。</div>
+  <div class="hint" data-i18n-html="deepseekModelHint">默认 deepseek-chat。</div>
 </div>
 
 <div class="section" id="section-qwen">
   <h2>通义千问 Qwen</h2>
-  <label for="qwenKey">阿里云百炼 API Key</label>
+  <label for="qwenKey" data-i18n="qwenKeyLabel">阿里云百炼 API Key</label>
   <input type="password" id="qwenKey">
-  <div class="hint">在 <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener">阿里云百炼控制台</a> 创建 API Key，走 DashScope 兼容模式调用。</div>
-  <label for="qwenModel">模型</label>
+  <div class="hint" data-i18n-html="qwenKeyHint">在 <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener">阿里云百炼控制台</a> 创建 API Key，走 DashScope 兼容模式调用。</div>
+  <label for="qwenModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="qwenModel">
-  <div class="hint">默认 qwen-plus。</div>
+  <div class="hint" data-i18n-html="qwenModelHint">默认 qwen-plus。</div>
 </div>
 
 <div class="section" id="section-kimi">
   <h2>Kimi / Moonshot</h2>
-  <label for="kimiKey">Kimi API Key</label>
+  <label for="kimiKey" data-i18n="kimiKeyLabel">Kimi API Key</label>
   <input type="password" id="kimiKey">
-  <div class="hint">在 <a href="https://platform.moonshot.cn/console/api-keys" target="_blank" rel="noopener">Moonshot 开放平台</a> 创建。</div>
-  <label for="kimiModel">模型</label>
+  <div class="hint" data-i18n-html="kimiKeyHint">在 <a href="https://platform.moonshot.cn/console/api-keys" target="_blank" rel="noopener">Moonshot 开放平台</a> 创建。</div>
+  <label for="kimiModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="kimiModel">
-  <div class="hint">默认 kimi-k3.1-pro。</div>
+  <div class="hint" data-i18n-html="kimiModelHint">默认 kimi-k3.1-pro。</div>
 </div>
 
 <div class="section" id="section-doubao">
   <h2>豆包</h2>
-  <label for="doubaoKey">火山方舟 API Key</label>
+  <label for="doubaoKey" data-i18n="doubaoKeyLabel">火山方舟 API Key</label>
   <input type="password" id="doubaoKey">
-  <div class="hint">在 <a href="https://console.volcengine.com/ark" target="_blank" rel="noopener">火山方舟控制台</a> 创建 API Key，并创建一个推理接入点。</div>
-  <label for="doubaoModel">模型 / 接入点 ID</label>
+  <div class="hint" data-i18n-html="doubaoKeyHint">在 <a href="https://console.volcengine.com/ark" target="_blank" rel="noopener">火山方舟控制台</a> 创建 API Key，并创建一个推理接入点。</div>
+  <label for="doubaoModel" data-i18n="doubaoModelLabel">模型 / 接入点 ID</label>
   <input type="text" id="doubaoModel">
-  <div class="hint">填方舟控制台的推理接入点 ID（ep- 开头）或模型 ID。豆包没有全局默认模型名，这里必须填。</div>
+  <div class="hint" data-i18n-html="doubaoModelHint">填方舟控制台的推理接入点 ID（ep- 开头）或模型 ID。豆包没有全局默认模型名，这里必须填。</div>
 </div>
 
 <div class="section" id="section-grok">
   <h2>Grok / xAI</h2>
-  <label for="grokKey">xAI API Key</label>
+  <label for="grokKey" data-i18n="grokKeyLabel">xAI API Key</label>
   <input type="password" id="grokKey">
-  <div class="hint">在 <a href="https://console.x.ai/" target="_blank" rel="noopener">xAI Console</a> 创建。</div>
-  <label for="grokModel">模型</label>
+  <div class="hint" data-i18n-html="grokKeyHint">在 <a href="https://console.x.ai/" target="_blank" rel="noopener">xAI Console</a> 创建。</div>
+  <label for="grokModel" data-i18n="modelLabel">模型</label>
   <input type="text" id="grokModel">
-  <div class="hint">默认 grok-4.7（旗舰）。</div>
+  <div class="hint" data-i18n-html="grokModelHint">默认 grok-4.7（旗舰）。</div>
 </div>
 
 <div class="section" id="section-custom">
-  <h2>自定义</h2>
-  <label for="customUrl">接口地址（完整的 chat completions 端点）</label>
+  <h2 data-i18n="secCustom">自定义</h2>
+  <label for="customUrl" data-i18n="customUrlLabel">接口地址（完整的 chat completions 端点）</label>
   <input type="text" id="customUrl">
-  <div class="hint">例如 https://xxx/v1/chat/completions。本机桥接（如 WorkBuddy）一般是 http://127.0.0.1:端口/v1/chat/completions。</div>
-  <label for="customKey">API Key（可留空）</label>
+  <div class="hint" data-i18n-html="customUrlHint">例如 https://xxx/v1/chat/completions。本机桥接（如 WorkBuddy）一般是 http://127.0.0.1:端口/v1/chat/completions。</div>
+  <label for="customKey" data-i18n="customKeyLabel">API Key（可留空）</label>
   <input type="password" id="customKey">
-  <div class="hint">本机桥接不需要 Key 时留空。</div>
-  <label for="customModel">模型</label>
+  <div class="hint" data-i18n-html="customKeyHint">本机桥接不需要 Key 时留空。</div>
+  <label for="customModel" data-i18n="customModelLabel">模型</label>
   <input type="text" id="customModel">
-  <div class="hint">必须和接口方给的模型 ID 一字不差。</div>
+  <div class="hint" data-i18n-html="customModelHint">必须和接口方给的模型 ID 一字不差。</div>
 </div>
 
-<label for="count">每次生成条数</label>
+<label for="count" data-i18n="countLabel">每次生成条数</label>
 <input type="number" id="count" min="1" max="5" step="1">
 
-<label for="domain">领域描述（可选）</label>
+<label for="domain" data-i18n="domainLabel">领域描述（可选）</label>
 <input type="text" id="domain">
-<div class="hint">留空则 AI 自由发挥，不限定方向；想往某个方向写就填上，比如：命理、玄学、星座、塔罗。</div>
+<div class="hint" data-i18n-html="domainHint">留空则 AI 自由发挥，不限定方向；想往某个方向写就填上，比如：命理、玄学、星座、塔罗。</div>
 
-<label for="style">回复风格</label>
+<label for="style" data-i18n="styleLabel">回复风格</label>
 <select id="style">
-  <option value="自然口语">自然口语</option>
-  <option value="专业干货">专业干货</option>
-  <option value="幽默">幽默</option>
+  <option value="自然口语" data-i18n="styleOptCasual">自然口语</option>
+  <option value="专业干货" data-i18n="styleOptInsightful">专业干货</option>
+  <option value="幽默" data-i18n="styleOptWitty">幽默</option>
 </select>
-<div class="hint">一次生成多条时，每条用一种不同风格（比如默认 3 条就是自然口语、专业干货、幽默各一条），从这里选的风格开始轮换；只生成 1 条时就用这里选的风格。热门文案的风格在热门页里单独选。</div>
+<div class="hint" data-i18n-html="styleHint">一次生成多条时，每条用一种不同风格（比如默认 3 条就是自然口语、专业干货、幽默各一条），从这里选的风格开始轮换；只生成 1 条时就用这里选的风格。热门文案的风格在热门页里单独选。</div>
 
-<label for="language">默认出文语言</label>
+<label for="language" data-i18n="languageLabel">默认出文语言</label>
 <select id="language">
   <option value="zh">中文</option>
   <option value="en">English</option>
@@ -183,16 +183,32 @@
   <option value="ru">Русский</option>
   <option value="ar">العربية</option>
 </select>
-<div class="hint">回复和热门文案默认用这个语言出；面板里也可以随时切换，切换后下次生成即生效。界面本身保持中文。默认中文。</div>
+<div class="hint" data-i18n-html="languageHint">回复和热门文案默认用这个语言出；面板里也可以随时切换，切换后下次生成即生效。界面语言在下面“界面语言”里单独设置。默认中文。</div>
+
+<label for="uiLanguage" data-i18n="uiLangLabel">界面语言</label>
+<select id="uiLanguage">
+  <option value="zh">中文</option>
+  <option value="en">English</option>
+  <option value="ja">日本語</option>
+  <option value="ko">한국어</option>
+  <option value="de">Deutsch</option>
+  <option value="fr">Français</option>
+  <option value="es">Español</option>
+  <option value="pt">Português</option>
+  <option value="it">Italiano</option>
+  <option value="ru">Русский</option>
+  <option value="ar">العربية</option>
+</select>
+<div class="hint" data-i18n="uiLangHint">插件面板和设置页的显示语言，和出文语言分开设置。改完立即生效。</div>
 
 <div>
-  <button type="button" id="save">保存</button>
-  <span id="saved">已保存</span>
+  <button type="button" id="save" data-i18n="saveBtn">保存</button>
+  <span id="saved" data-i18n="saved">已保存</span>
 </div>
 
 <div class="footer">
-  <span id="version">版本 v1.7.3</span>
-  <span>联系作者：<a href="https://github.com/zxj0051-alt" target="_blank" rel="noopener">GitHub @zxj0051-alt</a> · <a href="https://x.com/zj19890730" target="_blank" rel="noopener">X @zj19890730</a></span>
+  <span id="version">版本 v1.7.5</span>
+  <span><span data-i18n="footerContact">联系作者：</span><a href="https://github.com/zxj0051-alt" target="_blank" rel="noopener">GitHub @zxj0051-alt</a> · <a href="https://x.com/zj19890730" target="_blank" rel="noopener">X @zj19890730</a></span>
 </div>
 
 <script src="options.js"></script>
